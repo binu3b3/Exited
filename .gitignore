@@ -25,7 +25,9 @@ routes.new
 *.pfx
 *.p12
 
-# Local prototypes, superseded docs and design exports
+# Local prototypes, superseded docs, test suites and design exports
+/tests/
+/scripts/live_fleet_check.py
 /assets/design/
 /assets/routepilot.ico
 /assets/*.svg

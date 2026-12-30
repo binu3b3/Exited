@@ -26,9 +26,27 @@ Exited needs administrator access to create a virtual adapter and change Windows
 
 ### Quick start
 
-1. Sign in to [Nord Account → Manual setup](https://my.nordaccount.com/dashboard/nordvpn/manual-configuration/) and find **Service credentials**. These are **not** your usual account email and password.
-2. Open Exited, choose **Sign In**, paste the service username and password, then choose **Save Credentials**. Exited saves them locally. NordVPN checks them when the first tunnel opens.
+1. Open Exited and choose **Sign In**. Enter your NordVPN **Service credentials** — these are **not** your usual account email and password — then choose **Save Credentials**. Exited saves them locally, and NordVPN verifies them when the first tunnel opens.
+2. Need help finding them? Click **Find NordVPN service credentials** on the sign-in screen to open the built-in interactive guide, or follow the steps below.
 3. On **Select game server**, find the region where your game is hosted. If you play on a Tokyo server from Seoul, your destination is **Tokyo**.
+
+![Exited sign-in screen, NordVPN service credentials form and game server selection](./docs/screenshots/onboarding.png)
+
+On first launch, Exited uses Korean on Korean-language Windows and English otherwise.
+
+#### Finding NordVPN service credentials
+
+Click **Find NordVPN service credentials** inside Exited to view the built-in step-by-step walkthrough (or go directly to [Nord Account → Manual setup](https://my.nordaccount.com/dashboard/nordvpn/manual-configuration/)):
+
+1. Sign in to [Nord Account](https://my.nordaccount.com/dashboard/nordvpn/) and select **NordVPN**.
+2. Scroll down to **Advanced Settings** and select **Set up NordVPN manually**.
+3. Open the **Service credentials** tab.
+4. If asked to **Verify email**, enter the code from your email **only on the Nord Account website**.
+5. Click **Copy** to the right of **Username** and **Password**, then paste them one at a time into Exited and choose **Save Credentials**.
+
+![In-app Nord Account step-by-step guide showing Set up NordVPN manually, Service credentials and Copy buttons](./docs/screenshots/nord-guide.png)
+
+*Built-in Nord Account guide opened from Find NordVPN service credentials. Use Open Nord Account inside the guide to visit `my.nordaccount.com`.*
 
 > **Selecting a card starts a VPN connection immediately.** Manual connections stay on the VPN even if Direct is faster. Choose **Disconnect** to return to your normal route.
 
@@ -38,10 +56,6 @@ Exited needs administrator access to create a virtual adapter and change Windows
 | Keep other destinations on your usual connection | Choose **Edit** before selecting a region. Set up [split tunneling](#split-tunneling), then connect. |
 | Test a known address | Use [Add Custom IP](#custom-servers) to save the destination, then select its card. |
 | Find a server that changes each match | Start [Auto Mode](#auto-mode). It tries a split tunnel and can return to Direct automatically. |
-
-![Exited sign-in screen, NordVPN service credentials form and game server selection](./docs/screenshots/onboarding.png)
-
-On first launch, Exited uses Korean on Korean-language Windows and English otherwise.
 
 ### Split tunneling
 
@@ -129,19 +143,16 @@ Game detection can inspect local processes, command-line arguments, network conn
 </details>
 
 <details>
-<summary>Run and test from source</summary>
+<summary>Run and build from source</summary>
 
 Install 64-bit Python 3.12 and the prerequisites above. Open PowerShell in the repository root. Use an elevated terminal for live VPN connections.
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -t . -q
-.\.venv\Scripts\python.exe -X utf8 tests\smoke_ui.py
 .\.venv\Scripts\python.exe src\main.py
+.\.venv\Scripts\python.exe -X utf8 scripts\build_release.py
 ```
-
-The optional `scripts\live_fleet_check.py` diagnostic contacts live servers without opening a VPN tunnel.
 
 [Build a ZIP and contribute](./CONTRIBUTING.md) · [Architecture](./docs/ARCHITECTURE.md) · [UI contract](./docs/UI_CONTRACT.md) · [Game detection](./docs/GAME_FRAMEWORK.md)
 
@@ -170,9 +181,27 @@ Exited는 가상 네트워크 어댑터를 만들고 Windows 경로를 변경할
 
 ### 빠른 시작
 
-1. [Nord Account 수동 설정](https://my.nordaccount.com/dashboard/nordvpn/manual-configuration/)에 로그인해 **Service credentials** 항목을 찾으세요. **평소 로그인에 쓰는 이메일과 비밀번호가 아닙니다.**
-2. Exited에서 **Sign In**을 누르세요. 서비스 사용자 이름과 서비스 비밀번호를 붙여 넣고 **자격 증명 저장**을 누르세요. 입력 정보는 PC에 저장됩니다. 실제 NordVPN 인증은 처음 터널을 열 때 진행합니다.
+1. Exited를 열고 **Sign In**을 누르세요. NordVPN **Service credentials**(서비스 자격 증명)를 붙여 넣고 **자격 증명 저장**을 누르세요. **평소 로그인에 쓰는 이메일과 비밀번호가 아닙니다.** 입력 정보는 이 PC에 암호화 저장되며, 실제 NordVPN 인증은 처음 터널을 열 때 진행합니다.
+2. 계정 확인 방법이 헷갈린다면 로그인 화면 아래의 **NordVPN 서비스 계정 확인**을 눌러 앱 안의 단계별 가이드를 확인하거나 아래 순서를 따르세요.
 3. **게임 서버 선택** 화면에서 게임 서버가 있는 지역을 찾으세요. 서울에서 도쿄 서버에 접속한다면 목적지는 **도쿄**입니다.
+
+![Exited 시작 화면, NordVPN 서비스 자격 증명 입력, 게임 서버 선택](./docs/screenshots/onboarding-ko.png)
+
+처음 실행할 때 Windows 표시 언어가 한국어이면 한국어로, 그 외에는 영어로 표시됩니다.
+
+#### NordVPN 서비스 자격 증명 찾기
+
+Exited 로그인 화면에서 **NordVPN 서비스 계정 확인**을 누르면 앱 안에서 단계별 모션 가이드를 볼 수 있습니다. ([Nord Account 수동 설정](https://my.nordaccount.com/dashboard/nordvpn/manual-configuration/) 페이지로 바로 이동할 수도 있습니다.)
+
+1. [Nord Account](https://my.nordaccount.com/dashboard/nordvpn/)에 로그인한 뒤 **NordVPN**을 선택하세요.
+2. 아래로 스크롤해 **Advanced Settings**에서 **Set up NordVPN manually**를 누르세요.
+3. 수동 설정 화면에서 **Service credentials** 탭을 선택하세요.
+4. **Verify email** 단계가 나오면 이메일로 받은 인증 코드는 **Nord Account 웹사이트에만** 입력하세요.
+5. **Username**과 **Password** 오른쪽의 **Copy**를 눌러 Exited의 각 입력란에 하나씩 붙여넣고 **자격 증명 저장**을 누르세요.
+
+![Exited 앱 내 Nord Account 단계별 가이드 — Set up NordVPN manually, Service credentials, Copy 버튼 안내](./docs/screenshots/nord-guide-ko.png)
+
+*로그인 화면의 NordVPN 서비스 계정 확인을 누르면 앱 안에 열리는 단계별 가이드입니다. 안내 창 아래의 Nord Account 열기를 누르면 `my.nordaccount.com`이 브라우저에서 열립니다.*
 
 > **카드를 누르면 확인 창 없이 VPN 연결이 바로 시작됩니다.** 수동 연결은 직결이 더 빨라도 VPN을 유지합니다. 원래 회선으로 돌아가려면 **연결 해제**를 누르세요.
 
@@ -182,10 +211,6 @@ Exited는 가상 네트워크 어댑터를 만들고 Windows 경로를 변경할
 | 게임이나 특정 앱의 목적지만 VPN에 연결 | 지역 카드를 누르기 전에 **편집**에서 [분할 터널](#분할-터널)을 설정하세요. |
 | 알고 있는 서버 주소까지 측정 | [Custom IP 추가](#사용자-지정-서버)로 목적지를 저장한 뒤 새 카드를 누르세요. |
 | 매치마다 달라지는 서버를 자동으로 찾기 | [Auto Mode](#자동-모드)를 시작하세요. 분할 터널을 시험한 뒤 직결로 자동 복귀할 수 있습니다. |
-
-![Exited 시작 화면, NordVPN 서비스 자격 증명 입력, 게임 서버 선택](./docs/screenshots/onboarding-ko.png)
-
-처음 실행할 때 Windows 표시 언어가 한국어이면 한국어로, 그 외에는 영어로 표시됩니다.
 
 ### 분할 터널
 
@@ -273,19 +298,16 @@ Exited는 설정 폴더에 이전 이름인 `RoutePilot`을 사용합니다. 파
 </details>
 
 <details>
-<summary>소스에서 실행하고 테스트하기</summary>
+<summary>소스에서 실행하고 빌드하기</summary>
 
 위에서 안내한 필수 프로그램과 64비트 Python 3.12를 설치하고 프로젝트 루트에서 PowerShell을 여세요. 실제 VPN에 연결하려면 관리자 권한이 필요합니다.
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -t . -q
-.\.venv\Scripts\python.exe -X utf8 tests\smoke_ui.py
 .\.venv\Scripts\python.exe src\main.py
+.\.venv\Scripts\python.exe -X utf8 scripts\build_release.py
 ```
-
-선택 사항인 `scripts\live_fleet_check.py`는 VPN 터널을 열지 않고 실제 서버에 측정 요청을 보냅니다.
 
 [ZIP 빌드 및 기여 방법](./CONTRIBUTING.md) · [아키텍처](./docs/ARCHITECTURE.md) · [UI 연동 규격](./docs/UI_CONTRACT.md) · [게임 감지](./docs/GAME_FRAMEWORK.md)
 

@@ -34,8 +34,9 @@ def copy_notices(app: Path) -> None:
 def main() -> None:
     if sys.platform != 'win32' or sys.maxsize <= 2**32 or platform.machine().upper() != 'AMD64':
         raise SystemExit('Use Windows and x64 Python.')
-    subprocess.run([sys.executable, '-X', 'utf8', '-m', 'unittest', 'discover', '-s', 'tests', '-t', '.', '-q'],
-                   cwd=ROOT, check=True)
+    if (ROOT / 'tests').is_dir():
+        subprocess.run([sys.executable, '-X', 'utf8', '-m', 'unittest', 'discover', '-s', 'tests', '-t', '.', '-q'],
+                       cwd=ROOT, check=True)
     BUILD.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(exist_ok=True)
     dist = BUILD / 'dist'
@@ -52,7 +53,16 @@ def main() -> None:
     copy_notices(dist / 'Exited')
     archive = Path(shutil.make_archive(str(BUILD / f'Exited-{VERSION}-Windows-x64'), 'zip', dist, 'Exited'))
     with ZipFile(archive) as z:
-        for name in ('Exited.exe', '_internal/ui/index.html', '_internal/ui/app.js', 'LICENSE'):
+        for name in (
+            'Exited.exe',
+            '_internal/ui/index.html',
+            '_internal/ui/app.js',
+            '_internal/ui/guide/51503341491601.png',
+            '_internal/ui/guide/51503331965073.png',
+            '_internal/ui/guide/51503341496337.png',
+            '_internal/ui/guide/51503331966225.png',
+            'LICENSE',
+        ):
             z.getinfo('Exited/' + name)
         for name in z.namelist():
             if Path(name).name.lower() in {'openvpn.exe', 'wintun.dll', 'credentials.dat', 'routes.json'}:

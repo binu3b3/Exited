@@ -13,4 +13,4 @@ After `pywebviewready`, call `await window.pywebview.api.get_state()` for the in
 | Auto Mode | `start_auto_mode`, `set_auto_target_app`, `stop_auto_mode` | `auto_mode` distinguishes waiting, detection and location resolution. |
 | Dashboard | `leave_connected`, `open_connected`, `switch_server`, `dismiss_better_route` | `connection` remains active when viewing the selection screen. |
 
-`state` events carry a snapshot, `telemetry` events refresh plots and `toast` events carry short messages. See `tests/smoke_ui.py` for synthetic examples that exercise the actual local UI in WebView2.
+`state` events carry a snapshot, `telemetry` events refresh plots and `toast` events carry short messages.
