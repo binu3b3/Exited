@@ -1,5 +1,5 @@
 /* Exited Flat Refresh + Kinetic Onboarding Motion + Per-App Split Tunnel UI */
-.win .pill,.win .exp-tag{border:none;border-radius:0;background:none;padding:0}
+.win .ver-tag,.win .pill,.win .exp-tag{border:none;border-radius:0;background:none;padding:0}
 .win .pill i,.win[data-screen=onboarding] .head,.win[data-screen=onboarding] .tb-l{display:none}
 .win[data-screen=onboarding] .titlebar{justify-content:flex-end;border:0;background:transparent;position:absolute;inset:0 0 auto;z-index:5}
 .win[data-screen=onboarding],.win[data-screen=connected]{background:#000}
@@ -73,6 +73,49 @@
 #cform .input input{background:none;border:0;border-bottom:1px solid var(--line2);border-radius:0;padding-left:0;box-shadow:none;height:46px}
 #cform .input input:focus{border-color:var(--fg)}#cform .input.err input{border-color:var(--red)}#cform .caret,#cform .mirror{left:0}
 body:has(#pv-screens) #cform .fine{display:none}
+#nord-url{display:inline-block;font-size:14px;line-height:2;color:#bbb}#nord-url:hover{color:#fff}
+
+/* ---------- Nord Account Interactive Motion Guide ---------- */
+.nord-guide{margin:auto;background:#111;color:#eee;padding:24px 28px 26px;width:min(448px,94vw);border:1px solid #333;border-radius:5px;max-height:94dvh;overflow:auto;overscroll-behavior:contain;font-family:inherit;text-align:left}
+.nord-guide::backdrop{background:rgb(0 0 0/.76);backdrop-filter:blur(5px)}
+.nord-guide header,.nord-guide footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.nord-guide header{color:#aaa;font-size:14px}
+.nord-guide button{border:0;background:none;font:inherit;cursor:pointer;color:inherit}
+.nord-guide header button{font-size:25px;line-height:1;width:36px;height:36px;margin-right:-8px}
+.nord-guide h2{font-size:25px;letter-spacing:-.04em;line-height:1.25;font-weight:600;margin:4px 0 22px;text-wrap:balance}
+.nord-guide.walk{width:min(474px,95vw);padding:16px clamp(16px,5vw,26px) 22px}
+.walk .walk-view{background:#101010;position:relative;border:none;overflow:hidden;border-radius:4px;pointer-events:none}
+.movie{position:relative;width:100%;aspect-ratio:700/375;container-type:inline-size;overflow:hidden;isolation:isolate}
+.movie img,.mail-note{position:absolute;inset:0;width:100%;height:100%;transform-origin:0 0;will-change:transform,opacity}
+.mail-note{transform-origin:center;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;background:rgb(10 10 10/.85);color:#fff;gap:8px}
+.mail-note strong{font-size:clamp(18px,5cqw,26px)}
+.mail-note span{max-width:82%;font-size:14px;line-height:1.5;color:#ddd;text-wrap:balance}
+.envelope{width:42px;height:28px;border:2px solid var(--green);position:relative;overflow:hidden;border-radius:3px;margin-bottom:6px}
+.envelope:before{content:'';position:absolute;width:32px;height:32px;left:3px;top:-22px;transform:rotate(45deg);border:2px solid var(--green)}
+.walk-pointer{position:absolute;top:0;left:0;transform-origin:0 0;filter:drop-shadow(0 1px 1px #000) drop-shadow(0 0 1px #000);will-change:transform}
+.walk-pointer:after{content:'';display:block;width:23px;height:29px;background:#fff;clip-path:polygon(0 0,100% 60%,58% 63%,85% 94%,63% 100%,38% 68%,10% 92%)}
+.walk-pointer i{position:absolute;inset:-21px auto auto -21px;width:42px;height:42px;border:2px solid var(--green);background:#19d26e38;border-radius:50%}
+.walk-rail{display:flex;gap:6px}
+.walk-rail button{flex:1;height:34px;position:relative;background:linear-gradient(#444,#444) center/100% 3px no-repeat}
+.walk-rail button[aria-current=step]{background-image:linear-gradient(#999,#999)}
+.walk-rail i{display:block;height:3px;background:var(--green);transform-origin:left}
+.walk-copy{min-height:103px}
+.walk-copy strong{white-space:pre-wrap;color:var(--fg)}
+.walk-copy p{margin-top:6px}
+.walk-controls{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.walk-controls button{min-height:40px;font-size:14px}
+.walk-controls button:disabled{opacity:.35}
+.walk-controls button:hover:not(:disabled){color:var(--green)}
+.walk footer{margin-top:10px}
+.walk button:focus-visible,.walk a:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+@media(max-height:665px){.walk h2{margin-bottom:12px}.walk .walk-copy{min-height:84px}.walk footer{padding-top:10px;margin-top:2px}}
+.nord-guide strong{font-size:16px;font-weight:550;letter-spacing:-.015em}
+.nord-guide p{font-size:14px;line-height:1.5;color:#aaa;margin:3px 0 0;word-break:keep-all;text-wrap:pretty}
+.nord-guide footer{margin-top:24px;padding-top:18px;border-top:1px solid #303030;font-size:14px}
+.nord-guide footer a{color:#ddd;text-underline-offset:4px}
+.nord-guide footer button{background:#fff;color:#000;font-weight:600;border-radius:4px;padding:10px 20px}
+@media(prefers-reduced-motion:no-preference){.nord-guide[open]{animation:guideIn .32s ease-out}}
+@keyframes guideIn{from{opacity:0;transform:translateY(18px) scale(.96)}}
 
 /* ---------- Auto Mode Listening + App Fallback ---------- */
 .listening{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding-bottom:3cqh}

@@ -1216,7 +1216,7 @@
         <div class="fields">
           <div class="field" data-s>
             <label for="cu">${t('onb_user')}</label>
-            <div class="input" id="wu"><input id="cu" autocomplete="username" spellcheck="false" placeholder="example-user" /><span class="mirror" aria-hidden="true"></span><i class="caret" aria-hidden="true"></i></div>
+            <div class="input" id="wu"><input id="cu" autocomplete="username" spellcheck="false" placeholder="qQ8x2LkP9vB3" /><span class="mirror" aria-hidden="true"></span><i class="caret" aria-hidden="true"></i></div>
           </div>
           <div class="field" data-s>
             <label for="cp">${t('onb_pass')}</label>
@@ -1228,7 +1228,7 @@
         <div data-s style="display:flex;flex-direction:column;gap:12px">
           <button class="btn primary lg" id="csub" type="button"><span class="lbl">${t('onb_login')}</span></button>
           <p class="fine">${t('onb_fine')}</p>
-          <div style="text-align:center"><button type="button" id="nord-url" class="fine-link">${t('onb_link')}</button></div>
+          <div style="text-align:center"><button type="button" id="nord-url" class="fine-link" aria-haspopup="dialog">${t('onb_link')}</button></div>
         </div>
       </div>
       <div class="auth" id="auth" aria-live="polite">
@@ -1570,7 +1570,155 @@
         err.textContent = t('onb_corrupt');
         err.classList.add('show');
       }
-      $('#nord-url', el).onclick = () => api().open_nord_manual_url();
+      const link = $('#nord-url', el);
+      const ko = curLang() === 'ko';
+      const nordUrl = 'https://my.nordaccount.com/dashboard/nordvpn/';
+      const guide = document.createElement('dialog');
+      guide.className = 'nord-guide walk';
+      guide.setAttribute('aria-labelledby', 'guide-title');
+      const steps = ko ? [
+        ['NordVPN', 'Nord Account에 로그인한 뒤 NordVPN을 선택하세요.'],
+        ['Set up NordVPN manually', '아래로 스크롤해 Advanced Settings에서 이 항목을 누르세요.'],
+        ['Service credentials', '수동 설정 화면에서 이 탭을 선택하세요.'],
+        ['Verify email', '이메일로 받은 인증 코드는 Nord Account 웹사이트에만 입력하세요.'],
+        ['Username / Password', '각 항목 오른쪽의 Copy를 눌러 Exited의 해당 입력란에 하나씩 붙여넣으세요.'],
+      ] : [
+        ['NordVPN', 'Sign in to Nord Account and select NordVPN.'],
+        ['Set up NordVPN manually', 'Scroll down to Advanced Settings and select this option.'],
+        ['Service credentials', 'Open this tab on the manual setup page.'],
+        ['Verify email', 'Enter the code from your email only on the Nord Account website.'],
+        ['Username / Password', 'Use Copy to the right of each value and paste them one at a time into Exited.'],
+      ];
+      const text = (kr, en) => (ko ? kr : en);
+      const shots = ['51503341491601', '51503331965073', '51503341496337', '51503331966225'];
+      const source = (document.body.dataset.assets || '') + 'guide/';
+      const frames = shots.map((id) => `<img draggable="false" src="${source}${id}.png" alt="">`).join('');
+      guide.innerHTML = `<header><span>Nord Account</span><button type="button" autofocus aria-label="${text('닫기', 'Close')}">×</button></header>
+        <h2 id="guide-title">${text('서비스 자격 증명 찾기', 'Find service credentials')}</h2>
+        <div class="walk-view" aria-hidden="true"><div class="movie">${frames}<div class="mail-note"><div class="envelope"></div><strong>Verify email</strong><span>${text('메일로 받은 코드는 Nord Account에만 입력하세요.', 'Enter your email code only on Nord Account.')}</span></div><div class="walk-pointer"><i></i></div></div></div>
+        <div class="walk-rail">${steps.map(([name], i) => `<button type="button" aria-label="${i + 1}. ${name}"><i></i></button>`).join('')}</div>
+        <div class="walk-copy" aria-live="polite"><strong></strong><p></p></div>
+        <div class="walk-controls"><button type="button">← ${text('이전', 'Back')}</button><button type="button"></button><button type="button"></button></div>
+        <footer><a href="${nordUrl}" target="_blank" rel="noopener noreferrer">${text('Nord Account 열기', 'Open Nord Account')} ↗</a><button type="button">${text('완료', 'Done')}</button></footer>`;
+      el.append(guide);
+      const get = (selector) => guide.querySelector(selector);
+      const [prev, play, next] = guide.querySelectorAll('.walk-controls button');
+      const rail = [...guide.querySelectorAll('.walk-rail button')];
+      const pointer = get('.walk-pointer'), layers = [...guide.querySelectorAll('.movie img')], note = get('.mail-note');
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let current = 0, elapsed = 0, playing = !reduced, frame = 0, last = 0;
+      const length = () => (current === 4 ? 7200 : current === 3 ? 4200 : 5100);
+      function controls() {
+        prev.disabled = current === 0;
+        next.textContent = current === 4 ? text('처음부터', 'Restart') : text('다음 →', 'Next →');
+        play.textContent = elapsed >= length() ? text('다시 보기', 'Replay') : playing ? text('일시정지', 'Pause') : text('재생', 'Play');
+      }
+      function selectStep(i) {
+        current = i; elapsed = 0; last = 0;
+        get('.walk-copy strong').textContent = `${i + 1} / 5   ${steps[i][0]}`;
+        get('.walk-copy p').textContent = steps[i][1];
+        rail.forEach((item, k) => item.setAttribute('aria-current', k === i ? 'step' : 'false'));
+        controls(); paint();
+        if (!reduced) get('.walk-copy').animate([{ opacity: 0, transform: 'translateY(7px)' }, { opacity: 1, transform: 'none' }], { duration: 400 });
+      }
+      const ease = (x) => { const v = Math.max(0, Math.min(1, x)); return v * v * (3 - 2 * v); };
+      const poses = [[0, 2.8, 116, 90, 79, 89], [1, 2.78, 215, 222, 205, 238], [2, 3.12, 268, 128, 275, 123], [2, 3.12, 268, 128, 275, 123], [3, 1.85, 320, 209, 468, 198]];
+      const mix = (a, b, k) => a + (b - a) * k;
+      const place = ([id, z, cx, cy, tx, ty]) => {
+        const x = Math.max(700 - 700 * z, Math.min(0, 350 - cx * z));
+        const y = Math.max(375 - 375 * z, Math.min(0, 187.5 - cy * z));
+        return { id, z, x, y, px: x + tx * z, py: y + ty * z };
+      };
+      function paint() {
+        const tm = reduced && !playing ? length() - 200 : elapsed;
+        const n = current, end = place(poses[n]), old = place(poses[Math.max(0, n - 1)]);
+        const intro = ease(tm / 1450), dissolve = ease((tm - 420) / 780), zoom = ease((tm - (n ? 940 : 480)) / 1710);
+        const clickAt = n === 4 ? 3360 : 3300;
+        const click = tm - clickAt - (n === 4 && tm > 4660 ? 2180 : 0);
+        const punch = Math.sin(Math.PI * ease(click / 380)) * 0.022;
+        layers.forEach((layer, id) => {
+          const incoming = id === end.id;
+          const outgoing = id === old.id && n > 0 && n !== 4;
+          const visible = incoming || outgoing;
+          layer.style.visibility = visible ? 'visible' : 'hidden';
+          if (!visible) return;
+          let z, x, y, opacity;
+          if (n === 3) {
+            z = mix(old.z, 1.45, intro); x = mix(old.x, -130, intro); y = mix(old.y, -42, intro); opacity = 1 - 0.88 * intro;
+          } else if (incoming) {
+            const entry = n === 1 ? 1.62 : n === 4 ? 1.45 : 1;
+            z = mix(entry, end.z, zoom);
+            x = mix(n === 1 ? -45 : n === 4 ? -130 : 0, end.x, zoom);
+            y = mix(n === 1 ? 82 * (1 - intro) : n === 4 ? -42 : 0, end.y, zoom);
+            opacity = n === 0 ? 1 : n === 4 ? mix(0.12, 1, intro) : dissolve;
+            x -= (end.px - x) * punch; y -= (end.py - y) * punch; z *= 1 + punch;
+          } else {
+            z = mix(old.z, n === 1 ? 1.62 : 1, intro);
+            x = mix(old.x, n === 1 ? -45 : 0, intro); y = mix(old.y, n === 1 ? -235 : 0, intro);
+            opacity = 1 - dissolve;
+          }
+          layer.style.opacity = opacity;
+          layer.style.transform = `translate3d(${x / 7}%,${y / 3.75}%,0) scale(${z})`;
+        });
+        const mail = n === 3 ? intro : n === 4 ? 1 - intro : 0;
+        note.style.opacity = mail; note.style.transform = `translateY(${(1 - mail) * (n === 4 ? -22 : 22)}px) scale(${0.85 + 0.15 * mail})`;
+        const movement = ease((tm - 650) / 2450);
+        const arc = Math.sin(movement * Math.PI);
+        const x = mix(n ? old.px : 508, end.px, movement) + arc * 36;
+        const y = mix(n ? old.py : 275, end.py, movement) - arc * 55 + (n === 4 ? 37 * end.z * ease((tm - 4170) / 1050) : 0);
+        pointer.style.left = x / 7 + '%'; pointer.style.top = y / 3.75 + '%';
+        pointer.style.opacity = 1 - mail; pointer.style.transform = `scale(${1 - punch * 10})`;
+        const pulse = ease(click / 690);
+        pointer.firstChild.style.cssText = `opacity:${click >= 0 ? 1 - pulse : 0};transform:scale(${0.2 + pulse * 1.65})`;
+        rail.forEach((item, k) => { item.firstChild.style.transform = `scaleX(${k < current ? 1 : k === current ? Math.min(1, elapsed / length()) : 0})`; });
+      }
+      function run(now) {
+        if (!guide.open || !guide.isConnected || !playing) return;
+        if (!document.hidden) {
+          elapsed += last ? Math.min(75, now - last) : 0;
+          if (elapsed >= length()) {
+            if (current === 4) { playing = false; controls(); paint(); return; }
+            selectStep(current + 1);
+          }
+          paint();
+        }
+        last = now; frame = requestAnimationFrame(run);
+      }
+      function startWalk() { cancelAnimationFrame(frame); last = 0; controls(); if (playing) frame = requestAnimationFrame(run); }
+      function jump(i) { if (i === 5) { playing = true; i = 0; } selectStep(Math.max(0, i)); startWalk(); }
+      rail.forEach((item, i) => { item.onclick = () => jump(i); });
+      prev.onclick = () => jump(current - 1);
+      next.onclick = () => jump(current + 1);
+      play.onclick = () => { if (elapsed >= length()) return jump(5); playing = !playing; startWalk(); };
+      get('header button').onclick = get('footer button').onclick = () => guide.close();
+      guide.onclose = () => cancelAnimationFrame(frame);
+      guide.addEventListener('keydown', (event) => {
+        event.stopPropagation();
+        if (event.key === 'ArrowRight') next.click();
+        if (event.key === 'ArrowLeft') prev.click();
+      });
+      function showGuide() { if (!guide.open) { guide.showModal(); playing = !reduced; jump(0); } }
+      guide.onclick = (event) => {
+        if (event.target === guide) {
+          const r = guide.getBoundingClientRect();
+          if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) guide.close();
+        }
+      };
+      function openGuideOnly(event) {
+        event.preventDefault();
+        showGuide();
+      }
+      function openNord(event) {
+        if (document.querySelector('#pv-screens')) return;
+        event.preventDefault();
+        Promise.resolve().then(() => api().open_nord_manual_url()).then((result) => {
+          if (result?.ok === false) throw Error();
+        }).catch(() => {
+          guide.querySelector('header span').textContent = ko ? '직접 열기: my.nordaccount.com' : 'Visit my.nordaccount.com manually';
+        });
+      }
+      link.onclick = openGuideOnly;
+      guide.querySelector('a').onclick = openNord;
       $('#eye', el).onclick = () => {
         const show = p.type === 'password'; p.type = show ? 'text' : 'password';
         $('#eye', el).innerHTML = show ? I.eyeOff : I.eye;
