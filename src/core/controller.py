@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import ctypes
+import gc
 import json
 import os
 from pathlib import Path
@@ -677,6 +678,7 @@ class RoutePilotController:
                     self.catalog_error = f'Failed to load NordVPN servers: {exc}'
             finally:
                 self._catalog_ready.set()
+                gc.collect()
                 self._emit_state()
             if loaded_ok and self._auto_warm_fleet:
                 self.refresh_fleet()

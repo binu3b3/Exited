@@ -6,7 +6,12 @@
   const modalHost = $('#modal-host');
 
   const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-  const fmt = (v, d = 1) => (v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toFixed(d));
+  const fmt = (v, d = 0) => {
+    if (v == null || !Number.isFinite(Number(v))) return '—';
+    const n = Number(v);
+    const clean = Math.abs(n) < 0.5 * Math.pow(10, -d) ? 0 : n;
+    return clean.toFixed(d);
+  };
   const esc = (str) => String(str ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -494,7 +499,39 @@
   const absCol = (ms) => hue((Math.log(Math.max(4, ms)) - Math.log(8)) / (Math.log(300) - Math.log(8)));
   const relCol = (v, lo, hi) => (hi - lo < 0.01 ? 'var(--green)' : hue((v - lo) / (hi - lo)));
 
-  const api = () => window.pywebview && window.pywebview.api;
+  // Both desktop hosts share the same screens. Tauri accepts only the tagged actions in main.rs.
+  const tauri = window.__TAURI__;
+  const send = (type, fields = {}) => tauri.core.invoke('dispatch', { action: { type, ...fields } });
+  const native = tauri && {
+    get_state: () => send('get_state'),
+    save_credentials: (username, password) => send('save_credentials', { username, password }),
+    delete_credentials: () => send('delete_credentials'),
+    open_nord_manual_url: () => send('open_nord_manual_url'),
+    open_update_url: () => send('open_update_url'),
+    save_region: (region) => send('save_region', { region }),
+    delete_region: (id) => send('delete_region', { id }),
+    reset_regions: () => send('reset_regions'),
+    start_auto_mode: () => send('start_auto_mode'),
+    stop_auto_mode: () => send('stop'),
+    set_auto_target_app: (process) => send('set_auto_target_app', { process }),
+    list_applications: () => send('list_applications'),
+    browse_application: () => send('browse_application'),
+    fast_connect: (id) => send('fast_connect', { id }),
+    start_scan: (id, _mode, force) => send('start_scan', { id, force }),
+    cancel_scan: () => send('stop'),
+    back_to_select: () => send('stop'),
+    connect_optimal: () => send('connect', { host: null }),
+    connect_server: (host) => send('connect', { host }),
+    switch_server: (host) => send('switch_server', { host }),
+    dismiss_better_route: () => send('dismiss_better_route'),
+    leave_connected: () => send('dashboard', { open: false }),
+    open_connected: () => send('dashboard', { open: true }),
+    disconnect: () => send('stop'),
+    elevate: () => send('elevate'),
+    window_minimize: () => tauri.window.getCurrentWindow().minimize(),
+    window_close: () => tauri.window.getCurrentWindow().close(),
+  };
+  const api = () => native || window.pywebview?.api;
 
   let appState = null;
   let currentScreen = null;
@@ -538,6 +575,14 @@
     }
     const cc = FLAG_OPTIONS.includes(String(val).toLowerCase()) ? String(val).toLowerCase() : 'us';
     return `<span class="${cls}" style="background-image:url('${document.body.dataset.assets || ''}flags/${cc}.svg')" aria-hidden="true"></span>`;
+  }
+
+  function processIcon(src, name) {
+    if (typeof src === 'string' && src.startsWith('data:image/png;base64,')) {
+      return `<img class="process-icon" width="32" height="32" src="${esc(src)}" alt="" draggable="false">`;
+    }
+    const initial = Array.from(name?.trim() || '•')[0].toUpperCase();
+    return `<span class="process-initial" aria-hidden="true">${esc(initial)}</span>`;
   }
 
   function regionById(id, fallbackObj = null) {
@@ -725,7 +770,7 @@
     });
     x.strokeStyle = MUT; x.lineWidth = 1.1; x.setLineDash([2, 2]); x.stroke(); x.setLineDash([]);
   }
-  function tween(el, to, d = 1, dur = 360) {
+  function tween(el, to, d = 0, dur = 360) {
     if (!el || to == null || !Number.isFinite(Number(to))) return;
     const target = Number(to);
     const from = parseFloat(el.dataset.v ?? target);
@@ -1423,7 +1468,10 @@
             : x.id === 'direct'
               ? t('rdy_base')
               : dirMs != null && x.median_ms != null
-                ? (x.median_ms < dirMs ? `−${fmt(dirMs - x.median_ms)}` : `+${fmt(x.median_ms - dirMs)}`)
+                ? (() => {
+                    const diff = Math.round(x.median_ms) - Math.round(dirMs);
+                    return diff < 0 ? `−${-diff}` : (diff > 0 ? `+${diff}` : '±0');
+                  })()
                 : t('st_ready');
           return `<div class="res-row ${x.id === sc.winner ? 'w' : ''} ${out ? 'out' : ''}" data-host="${esc(x.id)}" title="${out ? esc(x.error || t('rdy_fail')) : esc(t('rdy_row_tip'))}">
             <i class="d" style="background:${col}"></i>
@@ -1462,7 +1510,7 @@
       <div class="fast-conn">
         <div class="card hero" data-s>
           <div class="hero-top">
-            ${renderIcon(reg.icon_type || 'flag', reg.icon_value || reg.cc, true)}
+            ${sc.auto_initiated ? processIcon(sc.process_icon, reg.name) : renderIcon(reg.icon_type || 'flag', reg.icon_value || reg.cc, true)}
             <div>
               <div class="t">
                 ${esc(regionDisplayName(reg))}
@@ -1504,26 +1552,28 @@
         svdText = t('rdy_direct_badge');
         cmpHtml = dirMs != null ? esc(t('con_direct_base', { dir: fmt(dirMs) })) : t('con_live_meas');
       } else if (dirMs != null && initMs != null) {
-        const delta = dirMs - initMs;
-        const pct = Math.abs(delta) / dirMs * 100;
-        if (delta > 0.05) {
-          svdText = `−${fmt(delta)} ms`;
-          cmpHtml = t('con_saved_cmp', { dir: fmt(dirMs), cur: fmt(initMs), pct: fmt(pct, 0) });
-        } else if (delta < -0.05) {
+        const rDir = Math.round(dirMs);
+        const rCur = Math.round(initMs);
+        const delta = rDir - rCur;
+        const pct = Math.abs(dirMs - initMs) / dirMs * 100;
+        if (delta > 0) {
+          svdText = `−${delta} ms`;
+          cmpHtml = t('con_saved_cmp', { dir: String(rDir), cur: String(rCur), pct: fmt(pct, 0) });
+        } else if (delta < 0) {
           svdCls = 'mono slower';
-          svdText = `+${fmt(-delta)} ms`;
-          cmpHtml = t('con_slower_cmp', { dir: fmt(dirMs), cur: fmt(initMs), pct: fmt(pct, 0) });
+          svdText = `+${-delta} ms`;
+          cmpHtml = t('con_slower_cmp', { dir: String(rDir), cur: String(rCur), pct: fmt(pct, 0) });
         } else {
           svdCls = 'mono neutral';
-          svdText = '±0.0 ms';
-          cmpHtml = t('con_same_cmp', { dir: fmt(dirMs), cur: fmt(initMs) });
+          svdText = '±0 ms';
+          cmpHtml = t('con_same_cmp', { dir: String(rDir), cur: String(rCur) });
         }
       }
       const br = !direct ? (s.better_route || null) : null;
       return `
       <div class="card hero" data-s>
         <div class="hero-top">
-          ${renderIcon(reg.icon_type || 'flag', reg.icon_value || reg.cc, true)}
+          ${conn.auto_mode ? processIcon(conn.process_icon, reg.name) : renderIcon(reg.icon_type || 'flag', reg.icon_value || reg.cc, true)}
           <div>
             <div class="t">
               ${esc(regionDisplayName(reg))}
@@ -1555,7 +1605,7 @@
         </div>
       </div>
       <div class="card game" id="game" data-s aria-live="polite">
-        <div class="gm" id="gm"><span class="spin" style="width:15px;height:15px;color:var(--mut)"></span></div>
+        <div class="gm" id="gm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--mut)" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34M2.29 9.62A10 10 0 1 0 21.31 8.35"/></svg></div>
         <div class="g-body"><b id="gn">${t('con_game_det')}</b><span id="ge">${t('con_game_sub')}</span></div>
         <div class="g-ping" id="gp" hidden><b class="mono g"><span id="gv">—</span><small>ms</small></b><canvas id="gc"></canvas></div>
       </div>
@@ -1899,7 +1949,7 @@
       });
 
       $$('.city:not(.city-add)', el).forEach((card) => {
-        const activate = async () => {
+        const activate = async (event) => {
           const id = card.dataset.id;
           if (editMode) {
             const reg = (appState?.regions || []).find((r) => r.id === id);
@@ -1907,7 +1957,7 @@
             return;
           }
           card.classList.add('picked');
-          const res = api().fast_connect
+          const res = api().fast_connect && !event.shiftKey
             ? await api().fast_connect(id, false)
             : await api().start_scan(id, 'verify', false);
           if (res && !res.ok) {
@@ -1916,7 +1966,7 @@
           }
         };
         card.onclick = activate;
-        card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); } };
+        card.onkeydown = (e) => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); activate(e); } };
       });
 
       screenCtrl = { update: updateSelectMeta };
@@ -2316,22 +2366,69 @@
       setPill('ok', direct ? t('pill_monitoring') : t('pill_connected'));
 
       const H = { ping: [], jit: [], loss: [], rx: [], tx: [], game: [] };
-      let G = null, pushT = performance.now(), gameDetectedName = null, lastPaint = 0;
-      const wakeFrame = () => {
-        if (!rafId && !document.hidden) {
-          lastPaint = 0;
-          rafId = requestAnimationFrame(frame);
+      let G = null, pushT = performance.now(), tickMs = 1000, hasGameFresh = false;
+      let gameDetectedName = null, gameDetectedIp = null, gameIcon = null;
+
+      // Smooth 60fps canvas scroll when visible; completely halted (0% CPU/GPU) when minimized/hidden.
+      const paintCharts = (frac = 0) => {
+        if (!G || document.hidden || !el.isConnected) return;
+        if (!G.gc && !$('#gp', el).hidden) G.gc = prep($('#gc', el));
+        const validP = H.ping.filter((v) => v != null);
+        const lastP = validP.length ? validP[validP.length - 1] : null;
+        const pc = direct || dirMs == null || (lastP != null && lastP <= dirMs + 0.05) ? GREEN : RED;
+        if (validP.length >= 2) {
+          spark(G.ping, H.ping, { color: pc, frac, lo: Math.min(...validP) - 2, hi: Math.max(...validP) + 2 });
+        }
+        const validJ = H.jit.filter(Number.isFinite);
+        if (validJ.length >= 2) {
+          spark(G.jit, H.jit, { color: (validJ[validJ.length - 1] || 0) > 6 ? RED : GREEN, frac, lo: 0, hi: Math.max(8, ...validJ) });
+        }
+        if (H.loss.length >= 2) {
+          spark(G.loss, H.loss, { color: H.loss.slice(-4).some((v) => v > 0) ? RED : GREEN, frac, lo: 0, hi: 100 });
+        }
+        if (H.rx.length >= 2) {
+          const top = Math.max(20, ...H.rx, ...H.tx) * 1.1;
+          spark(G.tr, H.rx, { color: FG, frac, lo: 0, hi: top });
+          if (H.tx.length >= 2) drawOver(G.tr, H.tx, top, frac);
+        }
+        if (G.gc && H.game.length >= 2) {
+          spark(G.gc, H.game, { color: GREEN, frac: hasGameFresh ? frac : 1, fill: false, width: 1.3, pad: 2 });
         }
       };
+
+      const stopChartLoop = () => {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      };
+
+      const chartFrame = (now) => {
+        rafId = 0;
+        if (document.hidden || !el.isConnected) return;
+        if (G) paintCharts(clamp((now - pushT) / tickMs));
+        rafId = requestAnimationFrame(chartFrame);
+      };
+
+      const ensureChartLoop = () => {
+        if (document.hidden || !el.isConnected) {
+          stopChartLoop();
+          return;
+        }
+        if (!rafId) rafId = requestAnimationFrame(chartFrame);
+      };
+
       later(() => {
         G = { ping: prep($('#c-ping', el)), jit: prep($('#c-jit', el)), loss: prep($('#c-loss', el)), tr: prep($('#c-tr', el)), gc: null };
-        wakeFrame();
+        ensureChartLoop();
       }, 30);
 
       const applyTelemetry = (tm) => {
         if (!tm) return;
-        pushT = performance.now();
-        wakeFrame();
+        const now = performance.now();
+        const dt = now - pushT;
+        if (dt > 400 && dt < 2500) tickMs = tickMs * 0.7 + dt * 0.3;
+        pushT = now;
         const hist = tm.history || [];
         H.ping = hist.map((p) => p.ping);
         H.jit = hist.map((p) => p.jitter);
@@ -2353,7 +2450,7 @@
         const ok = direct || dirMs == null || (p != null && p <= dirMs + 0.05);
         const curEl = $('#cur', el);
         if (p != null) {
-          tween(curEl, p);
+          curEl.textContent = fmt(p);
           curEl.parentElement.style.color = ok ? 'var(--green)' : 'var(--red)';
         } else {
           curEl.textContent = '—';
@@ -2363,20 +2460,22 @@
         const svdEl = $('#svd', el);
         const cmpEl = $('#dir-cmp', el);
         if (!direct && dirMs != null && p != null) {
-          const delta = dirMs - p;
-          const pct = Math.abs(delta) / dirMs * 100;
-          if (delta > 0.05) {
+          const rDir = Math.round(dirMs);
+          const rCur = Math.round(p);
+          const delta = rDir - rCur;
+          const pct = Math.abs(dirMs - p) / dirMs * 100;
+          if (delta > 0) {
             svdEl.className = 'mono';
-            svdEl.textContent = `−${fmt(delta)} ms`;
-            cmpEl.innerHTML = t('con_saved_cmp', { dir: fmt(dirMs), cur: fmt(p), pct: fmt(pct, 0) });
-          } else if (delta < -0.05) {
+            svdEl.textContent = `−${delta} ms`;
+            cmpEl.innerHTML = t('con_saved_cmp', { dir: String(rDir), cur: String(rCur), pct: fmt(pct, 0) });
+          } else if (delta < 0) {
             svdEl.className = 'mono slower';
-            svdEl.textContent = `+${fmt(-delta)} ms`;
-            cmpEl.innerHTML = t('con_slower_cmp', { dir: fmt(dirMs), cur: fmt(p), pct: fmt(pct, 0) });
+            svdEl.textContent = `+${-delta} ms`;
+            cmpEl.innerHTML = t('con_slower_cmp', { dir: String(rDir), cur: String(rCur), pct: fmt(pct, 0) });
           } else {
             svdEl.className = 'mono neutral';
-            svdEl.textContent = '±0.0 ms';
-            cmpEl.innerHTML = t('con_same_cmp', { dir: fmt(dirMs), cur: fmt(p) });
+            svdEl.textContent = '±0 ms';
+            cmpEl.innerHTML = t('con_same_cmp', { dir: String(rDir), cur: String(rCur) });
           }
         } else if (!direct) {
           svdEl.className = 'mono';
@@ -2394,7 +2493,7 @@
 
         const tj = $('#tj', el);
         if (Number.isFinite(tm.jitter_ms)) {
-          tween(tj, tm.jitter_ms);
+          tj.textContent = fmt(tm.jitter_ms);
           tj.parentElement.style.color = tm.jitter_ms > 6 ? 'var(--red)' : 'var(--green)';
         } else {
           tj.textContent = '—';
@@ -2412,11 +2511,7 @@
           $('#lsum', el).textContent = '—';
         }
 
-        if (Number.isFinite(tm.rx_kbps)) {
-          tween($('#trx', el), tm.rx_kbps, 0);
-        } else {
-          $('#trx', el).textContent = '—';
-        }
+        $('#trx', el).textContent = Number.isFinite(tm.rx_kbps) ? fmt(tm.rx_kbps, 0) : '—';
         $('#ttx', el).textContent = Number.isFinite(tm.tx_kbps) ? fmt(tm.tx_kbps, 0) : '—';
 
         const sec = tm.uptime_sec || 0;
@@ -2435,11 +2530,19 @@
           const gm = games[0];
           const name = gm.game?.trim() || (curLang() === 'ko' ? '게임 감지됨' : 'Game detected');
           const ep = gm.endpoints && gm.endpoints[0];
-          if (gameDetectedName !== name) {
+          const epIp = ep ? ep.remote_ip : null;
+          const icon = appState?.connection?.process_icon;
+          if (gameDetectedName !== name || gameIcon !== icon) {
             gameDetectedName = name;
+            gameIcon = icon;
             card.classList.add('found');
-            $('#gm', el).textContent = gm.game?.trim() ? Array.from(name)[0].toUpperCase() : '•';
+            $('#gm', el).innerHTML = processIcon(icon, gm.game);
             $$('.g-body,.gm,.g-ping', card).forEach((n) => { n.classList.remove('swap'); void n.offsetWidth; n.classList.add('swap'); });
+          }
+          if (gameDetectedIp !== epIp) {
+            gameDetectedIp = epIp;
+            H.game = [];
+            if (G && G.gc) G.gc.x.clearRect(0, 0, G.gc.w, G.gc.h);
           }
           const routedTag = ep ? (ep.routed_via_vpn ? t('con_via_vpn') : t('con_direct_tag')) : (direct ? t('con_direct_tag') : t('con_running'));
           $('#gn', el).innerHTML = `${esc(name)} <span class="tag gr">${esc(routedTag)}</span>`;
@@ -2447,60 +2550,36 @@
             ? `<span class="mono">${esc(ep.remote_ip)}:${esc(String(ep.remote_port))} · ${esc(ep.proto)}</span>`
             : t('con_lobby_wait');
           if (ep) $('#dst', el).textContent = ep.remote_ip;
-          $('#gp', el).hidden = false;
-          if (G && !G.gc) G.gc = prep($('#gc', el));
-          if (p != null) {
-            if (!H.game.length) H.game = H.ping.slice(-40, -1).filter((v) => v != null);
-            H.game.push(p); if (H.game.length > 40) H.game.shift();
-            tween($('#gv', el), p);
-            $('#gv', el).parentElement.style.color = ok ? 'var(--green)' : 'var(--red)';
+          const gp = Number.isFinite(gm.ping_ms) ? gm.ping_ms : null;
+          hasGameFresh = gp != null;
+          if (gp != null) {
+            $('#gp', el).hidden = false;
+            if (G && !G.gc) G.gc = prep($('#gc', el));
+            H.game.push(gp);
+            if (H.game.length > 40) H.game.shift();
+            $('#gv', el).textContent = fmt(gp);
+            $('#gv', el).parentElement.style.color = gp > 150 ? 'var(--red)' : 'var(--green)';
+          } else if (ep) {
+            $('#gp', el).hidden = false;
+            $('#gv', el).textContent = '—';
+            $('#gv', el).parentElement.style.color = 'var(--mut)';
+          } else {
+            $('#gp', el).hidden = true;
           }
         } else if (gameDetectedName !== null) {
           gameDetectedName = null;
+          gameDetectedIp = null;
+          gameIcon = null;
+          hasGameFresh = false;
+          H.game = [];
           card.classList.remove('found');
-          $('#gm', el).innerHTML = '<span class="spin" style="width:15px;height:15px;color:var(--mut)"></span>';
+          $('#gm', el).innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--mut)" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34M2.29 9.62A10 10 0 1 0 21.31 8.35"/></svg>';
           $('#gn', el).textContent = t('con_game_det');
           $('#ge', el).textContent = t('con_game_sub');
           $('#gp', el).hidden = true;
         }
+        ensureChartLoop();
       };
-
-      const frame = (now) => {
-        rafId = 0;
-        if (document.hidden || !el.isConnected) return;
-        const elapsed = now - pushT;
-        if (G && (!lastPaint || now - lastPaint >= 50)) {
-          lastPaint = now;
-          if (!G.gc && !$('#gp', el).hidden) G.gc = prep($('#gc', el));
-          const f = clamp(elapsed / 1000);
-          const validP = H.ping.filter((v) => v != null);
-          const lastP = validP.length ? validP[validP.length - 1] : null;
-          const pc = direct || dirMs == null || (lastP != null && lastP <= dirMs + 0.05) ? GREEN : RED;
-          if (validP.length >= 2) {
-            spark(G.ping, H.ping, { color: pc, frac: f, lo: Math.min(...validP) - 2, hi: Math.max(...validP) + 2 });
-          }
-          const validJ = H.jit.filter(Number.isFinite);
-          if (validJ.length >= 2) {
-            spark(G.jit, H.jit, { color: (validJ[validJ.length - 1] || 0) > 6 ? RED : GREEN, frac: f, lo: 0, hi: Math.max(8, ...validJ) });
-          }
-          if (H.loss.length >= 2) {
-            spark(G.loss, H.loss, { color: H.loss.slice(-4).some((v) => v > 0) ? RED : GREEN, frac: f, lo: 0, hi: 100 });
-          }
-          if (H.rx.length >= 2) {
-            const top = Math.max(20, ...H.rx, ...H.tx) * 1.1;
-            spark(G.tr, H.rx, { color: FG, frac: f, lo: 0, hi: top });
-            if (H.tx.length >= 2) drawOver(G.tr, H.tx, top, f);
-          }
-          if (G.gc && H.game.length >= 2) {
-            spark(G.gc, H.game, { color: GREEN, frac: f, fill: false, width: 1.3, pad: 2 });
-          }
-        }
-        // Only keep scrolling during the 1s telemetry window; stop idling once settled until next tick
-        if (elapsed < 1050) {
-          rafId = requestAnimationFrame(frame);
-        }
-      };
-      wakeFrame();
 
       let activeBetterHost = s.better_route?.host || null;
       const syncBetterRoute = (st) => {
@@ -2551,7 +2630,7 @@
       $('#chg', el).onclick = () => api().leave_connected();
       $('#dc', el).onclick = () => api().disconnect();
       if (s.telemetry) applyTelemetry(s.telemetry);
-      screenCtrl = { onTelemetry: applyTelemetry, update: syncBetterRoute };
+      screenCtrl = { onTelemetry: applyTelemetry, update: syncBetterRoute, onVisible: ensureChartLoop, onHidden: stopChartLoop };
     },
   };
 
@@ -2719,10 +2798,32 @@
   };
   const connDockBtn = $('#conn-dock');
   if (connDockBtn) connDockBtn.onclick = () => api().open_connected();
-  window.addEventListener('beforeunload', () => clearLoops());
-  window.addEventListener('pywebviewready', async () => {
-    const s = await api().get_state();
-    appState = s;
-    mountScreen(s.screen, s);
+  document.addEventListener('visibilitychange', () => {
+    document.body.classList.toggle('app-hidden', document.hidden);
+    if (document.hidden) {
+      if (screenCtrl && screenCtrl.onHidden) screenCtrl.onHidden();
+    } else if (screenCtrl && screenCtrl.onVisible) {
+      screenCtrl.onVisible();
+    }
   });
+  window.addEventListener('blur', () => document.body.classList.add('app-unfocused'));
+  window.addEventListener('focus', () => {
+    document.body.classList.remove('app-unfocused');
+    if (screenCtrl && screenCtrl.onVisible) screenCtrl.onVisible();
+  });
+  window.addEventListener('beforeunload', () => clearLoops());
+  async function initialize() {
+    if (native) {
+      document.addEventListener('mousedown', (e) => {
+        if (e.button === 0 && e.target.closest('.pywebview-drag-region') && !e.target.closest('button,#pill')) {
+          tauri.window.getCurrentWindow().startDragging();
+        }
+      });
+      await tauri.event.listen('exited', ({ payload }) => window.ExitedBridge.onEvent(payload));
+    }
+    const s = await api().get_state();
+    if (!appState) window.ExitedBridge.onEvent({ type: 'state', state: s });
+  }
+  if (native) initialize().catch(() => showToast('error', 'Could not initialize Exited. Restart the app.'));
+  else window.addEventListener('pywebviewready', initialize);
 })();

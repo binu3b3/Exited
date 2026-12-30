@@ -11,6 +11,8 @@ Exited connects you to a NordVPN server for your game's region, shows how your p
 
 Exited is an independent client, not the official NordVPN app. You need an **active NordVPN subscription**. Exited doesn't sell subscriptions or operate VPN servers.
 
+Starting with **v0.3**, Exited runs on a native **Rust + Tauri v2** backend with zero Python or .NET runtime dependencies ([Native build & technical guide](docs/NATIVE.md)).
+
 [Quick start](#quick-start) · [Split tunneling](#split-tunneling) · [Auto Mode](#auto-mode) · [Custom servers](#custom-servers) · [Troubleshooting](#troubleshooting) · [Technical details](#technical-details)
 
 ### Download and install
@@ -18,8 +20,8 @@ Exited is an independent client, not the official NordVPN app. You need an **act
 You'll need Windows 10 or 11 x64 and administrator access. **No separate VPN app or OpenVPN installation is required** — OpenVPN 2.6 and the WHQL-signed Wintun driver are bundled inside the ZIP.
 
 1. Make sure the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) is installed (already included on most Windows 10/11 PCs).
-2. Download [Exited-0.2-Windows-x64.zip](https://github.com/binu3b3/Exited/releases/download/v0.2/Exited-0.2-Windows-x64.zip) from [GitHub Releases](https://github.com/binu3b3/Exited/releases/latest). The executable is unsigned. Compare `Get-FileHash .\Exited-0.2-Windows-x64.zip` in PowerShell with `SHA256SUMS.txt` before running it.
-3. Choose **Extract All** into a new folder. Keep `_internal` beside `Exited.exe` (it contains the UI and bundled OpenVPN + Wintun files). Run `Exited.exe` (it requests administrator privileges automatically).
+2. Download [Exited-0.3-Windows-x64.zip](https://github.com/binu3b3/Exited/releases/download/v0.3/Exited-0.3-Windows-x64.zip) from [GitHub Releases](https://github.com/binu3b3/Exited/releases/latest). The executable is unsigned. Compare `Get-FileHash .\Exited-0.3-Windows-x64.zip` in PowerShell with `SHA256SUMS.txt` before running it.
+3. Choose **Extract All** into a new folder. Keep `openvpn` beside `Exited.exe` (it contains the bundled OpenVPN 2.6 + Wintun files). Run `Exited.exe` (it requests administrator privileges automatically).
 
 Exited needs administrator access to create a virtual Wintun adapter and change Windows routes. Only run a build you trust. Disconnect other VPNs and close any running OpenVPN sessions first. Exited starts its bundled OpenVPN process itself.
 
@@ -172,8 +174,8 @@ Exited는 NordVPN 공식 앱이 아닙니다. 자체 VPN 서버나 구독권을 
 Windows 10 또는 11 x64와 관리자 권한이 필요합니다. **별도의 NordVPN 공식 앱이나 OpenVPN 설치가 필요 없습니다.** OpenVPN 2.6과 WHQL 서명된 Wintun 드라이버가 ZIP 안에 함께 내장되어 있어 압축만 풀면 바로 실행됩니다.
 
 1. [Microsoft Edge WebView2 런타임](https://developer.microsoft.com/ko-kr/microsoft-edge/webview2/)이 설치되어 있는지 확인하세요(대부분의 Windows 10/11 PC에 기본 설치되어 있습니다).
-2. [GitHub Releases](https://github.com/binu3b3/Exited/releases/latest)에서 [Exited-0.2-Windows-x64.zip](https://github.com/binu3b3/Exited/releases/download/v0.2/Exited-0.2-Windows-x64.zip)을 받으세요. 실행 파일은 코드 서명되지 않았습니다. PowerShell에서 `Get-FileHash .\Exited-0.2-Windows-x64.zip` 결과를 `SHA256SUMS.txt`와 비교하세요.
-3. **모두 압축 풀기**로 새 폴더에 압축을 푸세요. `_internal` 폴더(UI와 내장 OpenVPN·Wintun 포함)는 `Exited.exe` 옆에 그대로 두세요. `Exited.exe`를 실행하면 관리자 권한을 자동으로 요청합니다.
+2. [GitHub Releases](https://github.com/binu3b3/Exited/releases/latest)에서 [Exited-0.3-Windows-x64.zip](https://github.com/binu3b3/Exited/releases/download/v0.3/Exited-0.3-Windows-x64.zip)을 받으세요. 실행 파일은 코드 서명되지 않았습니다. PowerShell에서 `Get-FileHash .\Exited-0.3-Windows-x64.zip` 결과를 `SHA256SUMS.txt`와 비교하세요.
+3. **모두 압축 풀기**로 새 폴더에 압축을 푸세요. `openvpn` 폴더(내장 OpenVPN 2.6·Wintun 포함)는 `Exited.exe` 옆에 그대로 두세요. `Exited.exe`를 실행하면 관리자 권한을 자동으로 요청합니다.
 
 Exited는 가상 Wintun 네트워크 어댑터를 만들고 Windows 경로를 변경할 때 관리자 권한을 사용합니다. 출처를 신뢰할 수 있는 파일만 실행하세요. 먼저 다른 VPN과 실행 중인 OpenVPN 연결을 종료하세요. 내장된 OpenVPN은 Exited가 직접 실행합니다.
 

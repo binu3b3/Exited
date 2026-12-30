@@ -56,6 +56,7 @@
 
 /* Welcome -> Credentials choreography */
 .screen.enter .welcome{opacity:0;transform:translate3d(0,-20px,0) scale(1.06);transition-delay:0s;pointer-events:none}
+.screen.enter .w-aura,.screen.enter .w-horizon::after,.screen.enter .wm-ping{animation-play-state:paused}
 .screen #cform{opacity:0;transform:translate3d(0,16px,0) scale(.98);padding:58px 7% 24px;overflow-y:auto;justify-content:safe center;gap:clamp(14px,2.7cqh,26px)}
 .screen.enter #cform{opacity:1;transform:none;transition-delay:.1s}
 .screen #cform [data-s]{opacity:0;transform:translate3d(0,10px,0);animation:none;transition:opacity .36s var(--ease),transform .42s var(--ease-out-expo)}
@@ -126,11 +127,10 @@ body:has(#pv-screens) #cform .fine{display:none}
 .route-symbol{width:66px;height:66px;flex:none;color:var(--fg);overflow:visible}
 .route-symbol .rs-exit{stroke:var(--green)}
 .route-symbol .rs-node{fill:var(--green)}
-.route-line:before,.route-line:after{content:'';flex:1;height:2px;background:linear-gradient(to right,transparent 35%,var(--green) 50%,transparent 51%) 100% 0/250% 100% no-repeat,repeating-linear-gradient(90deg,var(--line2) 0 4px,transparent 4px 10px);animation:trace 3s ease-in-out infinite;mask-image:linear-gradient(to right,transparent,#000)}
+.route-line:before,.route-line:after{content:'';flex:1;height:2px;background:linear-gradient(90deg,transparent 0%,rgba(25,210,110,.65) 60%,var(--green) 100%);opacity:.75;transition:opacity .35s var(--ease)}
 .route-line:after{transform:scaleX(-1)}
-@keyframes trace{to{background-position:0 0,0 0}}
 .win .monitor #auto-stop{border-radius:4px}
-[data-phase=located] .route-line:before,[data-phase=located] .route-line:after{background:var(--green);animation:none}
+[data-phase=located] .route-line:before,[data-phase=located] .route-line:after{background:var(--green);opacity:1}
 
 .auto-fallback{margin-top:22px;font-size:12.5px;color:var(--dim);display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}
 .link-inline{background:none;border:0;padding:2px 0;color:var(--mut);font-size:12.5px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line2);transition:color .18s,text-decoration-color .18s}

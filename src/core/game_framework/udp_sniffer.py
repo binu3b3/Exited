@@ -155,18 +155,20 @@ class UdpFlowSniffer:
                     self._flows.pop(k, None)
 
     def _open_raw_socket(self, ip: str) -> socket.socket | None:
-        sock = socket.socket(socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_IP)
+        sock: socket.socket | None = None
         try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_IP)
             sock.bind((ip, 0))
             sock.setsockopt(socket.IPPROTO_IP, socket.IP_HDRINCL, 1)
             sock.ioctl(socket.SIO_RCVALL, socket.RCVALL_ON)
             sock.setblocking(False)
             return sock
         except OSError:
-            try:
-                sock.close()
-            except OSError:
-                pass
+            if sock is not None:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
             return None
 
     def _close_sockets(self, sock_map: dict[str, socket.socket]) -> None:
@@ -237,18 +239,25 @@ class UdpFlowSniffer:
                     continue
 
                 pkt_now = time.monotonic()
+                saturated = False
                 for s in readable:
-                    # Drain up to 128 queued packets per select tick to keep CPU low
-                    for _ in range(128):
+                    # Cap reads per select tick & fast-skip non-UDP packets before Python parsing
+                    count = 0
+                    while count < 64:
                         try:
                             pkt = s.recv(2048)
-                        except BlockingIOError:
+                        except (BlockingIOError, OSError):
                             break
-                        except OSError:
-                            break
+                        count += 1
+                        if len(pkt) < 28 or pkt[9] != 17:
+                            continue
                         parsed = parse_ipv4_udp_packet(pkt, local_ips)
                         if parsed is not None:
                             self._record_packet(*parsed, pkt_now)
+                    if count >= 64:
+                        saturated = True
+                if saturated:
+                    time.sleep(0.015)
         finally:
             self._close_sockets(sock_map)
             with self._lock:

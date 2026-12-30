@@ -142,6 +142,8 @@ class TelemetryMonitor:
         self._io_measured = False
         self._total_bytes = 0
         self._games: list[dict] = []
+        self._game_icmp_ip: str | None = None
+        self._game_icmp_misses = 0
         self._routed = True
 
     def _resolve_interface(self) -> str | None:
@@ -204,19 +206,20 @@ class TelemetryMonitor:
         while not self._stop.is_set():
             t0 = time.monotonic()
 
-            # Route health check every 2nd tick if connected via VPN
-            if tick % 2 == 0:
-                if self.engine.active is not None:
-                    try:
-                        targets = self.engine.active_route_targets() if hasattr(self.engine, 'active_route_targets') else self.engine.addresses
-                        routed = self.engine.vpn.routed(targets)
-                    except OSError:
-                        routed = False
-                    self._routed = routed
-                    if not routed:
-                        if not self._stop.is_set():
-                            self.on_dropped()
-                        return
+            # Route health check every 2nd tick; process/game socket scan every 3rd tick (immediate on tick 0)
+            if tick % 2 == 0 and self.engine.active is not None:
+                try:
+                    targets = self.engine.active_route_targets() if hasattr(self.engine, 'active_route_targets') else self.engine.addresses
+                    routed = self.engine.vpn.routed(targets)
+                except OSError:
+                    routed = False
+                self._routed = routed
+                if not routed:
+                    if not self._stop.is_set():
+                        self.on_dropped()
+                    return
+
+            if tick % 3 == 0:
                 detected_games = detect_game_connections(self.engine.vpn.local)
                 app_games = (
                     autodetect.get_process_public_endpoints(
@@ -257,6 +260,37 @@ class TelemetryMonitor:
             rtt = self._measure_sample()
             if self._stop.is_set():
                 return
+
+            # Independently measure primary detected game server IP so the Game Card
+            # displays real game-server RTT instead of copying the region beacon ping.
+            if self._games:
+                first_game = self._games[0]
+                eps = first_game.get('endpoints') or []
+                gip = eps[0].get('remote_ip') if eps else None
+                if gip != self._game_icmp_ip:
+                    self._game_icmp_ip = gip
+                    self._game_icmp_misses = 0
+                if gip:
+                    if gip == self.target_ip:
+                        first_game['ping_ms'] = round(rtt, 1) if rtt is not None else None
+                    elif self._game_icmp_misses < 3 or tick % 15 == 0:
+                        try:
+                            g_rtt = autodetect.probe_icmp_once(gip, self._stop, timeout=0.65)
+                        except (InterruptedError, OSError):
+                            g_rtt = None
+                        if g_rtt is not None:
+                            self._game_icmp_misses = 0
+                            first_game['ping_ms'] = round(g_rtt, 1)
+                        else:
+                            self._game_icmp_misses += 1
+                            first_game['ping_ms'] = None
+                    else:
+                        first_game['ping_ms'] = None
+                else:
+                    first_game['ping_ms'] = None
+            else:
+                self._game_icmp_ip = None
+                self._game_icmp_misses = 0
 
             self._sent += 1
             if rtt is not None:

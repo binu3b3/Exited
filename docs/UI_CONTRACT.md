@@ -1,5 +1,7 @@
 # WebView2 bridge
 
+The [native preview](NATIVE.md) embeds these same files. `src/ui/app.js` maps the screen actions to a tagged `dispatch` command in `src-tauri/src/main.rs`. It subscribes to the `exited` event before requesting the initial state. No privileged method accepts a caller-supplied URL, command line, OpenVPN profile or executable path. The session worker owns cancellation and cleanup; navigating to the selection screen does not stop it. The following pywebview details apply to v0.2.
+
 `src/main.py` defines `DesktopBridge`, the JavaScript API exposed by pywebview. The client loads local files only. Do not navigate this privileged window to external pages or log bridge arguments. Keep credentials out of snapshots and events.
 
 After `pywebviewready`, call `await window.pywebview.api.get_state()` for the initial snapshot. `window.ExitedBridge.onEvent(event)` receives updates. A method returning `{ok: true}` can mean that a worker started. Use subsequent state events to determine whether it connected.

@@ -7,7 +7,7 @@ from typing import Any
 import urllib.error
 import urllib.request
 
-APP_VERSION = '0.2'
+APP_VERSION = '0.3'
 GITHUB_REPO = 'binu3b3/Exited'
 LATEST_RELEASE_API = f'https://api.github.com/repos/{GITHUB_REPO}/releases/latest'
 RELEASES_URL = f'https://github.com/{GITHUB_REPO}/releases'

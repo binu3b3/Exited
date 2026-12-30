@@ -5,6 +5,10 @@ __pycache__/
 venv/
 *.egg-info/
 
+# Rust / Tauri build intermediates
+/src-tauri/target/
+/src-tauri/gen/
+
 # PyInstaller build intermediates
 build/
 dist/
