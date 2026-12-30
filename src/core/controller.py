@@ -813,8 +813,8 @@ class RoutePilotController:
                 'ok': False,
                 'code': 'no_openvpn',
                 'error': self._msg(
-                    'Install the latest OpenVPN Community x64 in Program Files\\OpenVPN.',
-                    '최신 OpenVPN Community x64를 기본 경로(Program Files\\OpenVPN)에 설치하세요.',
+                    'Bundled OpenVPN files are missing. Re-extract the full ZIP and keep _internal beside Exited.exe.',
+                    '내장 OpenVPN 파일을 찾을 수 없습니다. ZIP 전체를 다시 풀고 _internal 폴더를 Exited.exe 옆에 두세요.',
                 ),
             }
         if not tunnel.elevated():

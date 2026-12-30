@@ -40,9 +40,19 @@ def elevated():
 
 
 def executable():
-    # The elevated client must not run a binary from its extraction folder or PATH.
+    # Prefer the bundled OpenVPN + Wintun runtime (standalone zero-install),
+    # then fall back to a system OpenVPN Community installation in Program Files.
     if WINDOWS:
         roots = []
+        meipass = getattr(sys, '_MEIPASS', None)
+        if meipass:
+            roots.append(Path(meipass) / 'openvpn')
+        if getattr(sys, 'frozen', False):
+            exe_dir = Path(sys.executable).resolve().parent
+            roots.append(exe_dir / '_internal' / 'openvpn')
+            roots.append(exe_dir / 'openvpn')
+        else:
+            roots.append(Path(__file__).resolve().parents[2] / 'vendor' / 'openvpn')
         try:
             import winreg
             with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\Microsoft\Windows\CurrentVersion',
@@ -80,7 +90,10 @@ def has_dco(exe):
 def ready(owned_pids: set[int] | None = None):
     exe = executable()
     if exe is None:
-        raise RouteError('Install the latest OpenVPN Community x64. / 최신 OpenVPN Community x64를 설치하세요.')
+        raise RouteError(
+            'Bundled OpenVPN files are missing. Re-extract the full ZIP (keep _internal) or install OpenVPN Community x64. / '
+            '내장 OpenVPN 파일을 찾을 수 없습니다. ZIP 전체를 다시 압축 해제(_internal 유지)하거나 OpenVPN Community x64를 설치하세요.'
+        )
     if not elevated():
         raise RouteError('VPN을 사용하려면 앱을 관리자 권한으로 다시 여세요.')
     try:

@@ -2,7 +2,7 @@
 
 Use the [Windows development setup](README.md#technical-details). Verify UI copy in English and Korean and run `node --check src/ui/app.js` before submitting a change.
 
-For bugs, include the release tag, Windows build, OpenVPN Community version, routing mode, and expected and actual behavior. Use fictional destinations and remove account data, command lines and network identifiers. Use [private reporting](SECURITY.md) for security issues.
+For bugs, include the release tag, Windows build, routing mode, and expected and actual behavior. Use fictional destinations and remove account data, command lines and network identifiers. Use [private reporting](SECURITY.md) for security issues.
 
 Keep pull requests focused. Don't commit credentials, test files, build output, third-party executables or captured game data. Contributions are under the [MIT license](LICENSE).
 
