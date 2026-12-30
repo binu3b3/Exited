@@ -1,0 +1,156 @@
+/* Exited Flat Refresh + Kinetic Onboarding Motion + Per-App Split Tunnel UI */
+.win .pill,.win .exp-tag{border:none;border-radius:0;background:none;padding:0}
+.win .pill i,.win[data-screen=onboarding] .head,.win[data-screen=onboarding] .tb-l{display:none}
+.win[data-screen=onboarding] .titlebar{justify-content:flex-end;border:0;background:transparent;position:absolute;inset:0 0 auto;z-index:5}
+.win[data-screen=onboarding],.win[data-screen=connected]{background:#000}
+.win .btn,.win .city,.win .auto-card,.win .edit-bar,.win .conn-dock,.win .modal{border-radius:4px;border:0}
+.win .city{min-height:clamp(88px,10.8cqh,112px)}
+.win .screen[data-screen=connected] .card:first-child .mono{border:0!important;border-radius:0!important;background:none!important;padding-inline:0}
+.win .city:not(:hover,:focus-visible,.picked){background:transparent}
+.win .auto-card{background:var(--s2)}.win .auto-card:hover{background:var(--s3)}
+.win .card,.win .game-card{background:none;border:0;border-top:1px solid var(--line);border-radius:0}
+.win .screen[data-screen=connected] .card:first-child{border:0}
+.win .screen[data-screen=connected] :is([class*=badge],[class*=tag],.delta,.chip,.mono.neutral,.mono.good,.mono.bad){background:none;border:0;padding:0;border-radius:0}
+.win .screen[data-screen=onboarding]{padding:0;overflow:hidden}
+
+/* ---------- Elevated Kinetic Onboarding ---------- */
+.welcome,.screen #cform{position:absolute;inset:0;transition:opacity .42s var(--ease),transform .68s var(--ease-out-expo),filter .45s var(--ease)}
+.welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;transform:scale(1);filter:none;transition-delay:.12s}
+
+/* Ambient emerald glow + precision horizon trace */
+.w-aura{position:absolute;width:360px;height:360px;border-radius:50%;background:radial-gradient(circle,rgba(25,210,110,.15) 0%,rgba(25,210,110,.04) 42%,transparent 72%);filter:blur(18px);pointer-events:none;opacity:0;animation:w-aura-in 1.4s var(--ease-out-expo) .15s forwards,w-aura-breathe 5.5s ease-in-out 1.6s infinite}
+@keyframes w-aura-in{from{opacity:0;transform:scale(.68)}to{opacity:1;transform:scale(1)}}
+@keyframes w-aura-breathe{0%,100%{transform:scale(1);opacity:.88}50%{transform:scale(1.12);opacity:1}}
+
+.w-horizon{position:absolute;left:8%;right:8%;top:50%;height:1px;margin-top:-18px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,255,255,.07) 25%,rgba(25,210,110,.22) 50%,rgba(255,255,255,.07) 75%,transparent);opacity:0;transform:scaleX(.2);animation:w-line-in 1.1s var(--ease-out-expo) .25s forwards}
+.w-horizon::after{content:'';position:absolute;top:-1px;left:0;width:76px;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,var(--green),transparent);filter:blur(.5px);opacity:0;animation:w-beam 3.6s cubic-bezier(.4,0,.2,1) 1.1s infinite}
+@keyframes w-line-in{to{opacity:1;transform:scaleX(1)}}
+@keyframes w-beam{0%{left:-10%;opacity:0}18%{opacity:.95}82%{opacity:.95}100%{left:102%;opacity:0}}
+
+.w-stage{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:18px;transform:translateY(-26px)}
+.w-lockup{display:flex;align-items:center;gap:16px}
+.w-mark{width:54px;height:54px;overflow:visible;color:var(--fg);flex:none}
+.w-mark .wm-frame{stroke:currentColor;stroke-dasharray:1;stroke-dashoffset:1;animation:w-draw .85s var(--ease-out-expo) .18s forwards}
+.w-mark .wm-exit{stroke:var(--green);stroke-dasharray:1;stroke-dashoffset:1;animation:w-draw .48s var(--ease-out-expo) .72s forwards}
+.w-mark .wm-node{fill:var(--green);transform-box:fill-box;transform-origin:center;transform:translateX(-6px) scale(0);animation:w-node .55s cubic-bezier(.16,1.2,.3,1) .98s forwards}
+.w-mark .wm-ping{fill:none;stroke:var(--green);stroke-width:.7;transform-box:fill-box;transform-origin:center;opacity:0}
+.w-mark .wm-ping-1{animation:w-sonar 1.8s var(--ease-out-expo) 1.1s infinite}
+.w-mark .wm-ping-2{animation:w-sonar 1.8s var(--ease-out-expo) 1.55s infinite}
+@keyframes w-draw{to{stroke-dashoffset:0}}
+@keyframes w-node{to{transform:translateX(0) scale(1)}}
+@keyframes w-sonar{0%{opacity:.78;transform:scale(1)}100%{opacity:0;transform:scale(3.6)}}
+
+.w-word{display:flex;font-size:48px;font-weight:600;letter-spacing:-.05em;line-height:1;color:var(--fg)}
+.w-word span{display:inline-block;opacity:0;transform:translateY(14px) scale(.96);filter:blur(8px);animation:w-char .68s var(--ease-out-expo) forwards;animation-delay:calc(.58s + var(--k) * 48ms)}
+@keyframes w-char{to{opacity:1;transform:none;filter:none}}
+
+.w-tag{font-size:13.5px;color:var(--mut);letter-spacing:.01em;opacity:0;transform:translateY(10px);filter:blur(4px);animation:w-char .7s var(--ease-out-expo) 1.05s forwards}
+
+.win #begin,.win #csub{position:relative;overflow:hidden;color:#080808;background:#fff;border-radius:5px;letter-spacing:-.025em;font-size:17px;font-weight:600;height:56px;width:100%;transition:background .2s,transform .16s var(--ease),box-shadow .25s}
+.win #begin{position:absolute;bottom:28px;left:6%;width:88%;z-index:2;opacity:0;transform:translateY(14px);animation:w-cta-in .7s var(--ease-out-expo) 1.18s forwards}
+@keyframes w-cta-in{to{opacity:1;transform:none}}
+.win #begin::after,.win #csub::after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-120%);transition:transform .65s var(--ease-out-expo);pointer-events:none}
+.win #begin:hover::after,.win #csub:hover::after{transform:translateX(120%)}
+.win #begin:hover,.win #csub:hover{background:#eaeaea;box-shadow:0 8px 28px rgba(25,210,110,.14)}
+.win #begin:active,.win #csub:active{transform:scale(.985)}
+
+/* Welcome -> Credentials choreography */
+.screen.enter .welcome{opacity:0;transform:translateY(-28px) scale(1.18);filter:blur(10px);transition-delay:0s;pointer-events:none}
+.screen #cform{opacity:0;transform:translateY(22px) scale(.96);filter:blur(6px);padding:58px 7% 24px;overflow-y:auto;justify-content:safe center;gap:clamp(14px,2.7cqh,26px)}
+.screen.enter #cform{opacity:1;transform:none;filter:none;transition-delay:.16s}
+.screen #cform [data-s]{opacity:0;transform:translateY(12px);animation:none;transition:opacity .48s var(--ease),transform .56s var(--ease-out-expo)}
+.screen.enter #cform [data-s]{opacity:1;transform:none;transition-delay:calc(.20s + var(--i,0) * 45ms)}
+
+/* Elevated credential-save ring pulse */
+.ringbox::after{content:'';position:absolute;inset:20px;border-radius:50%;border:1px solid var(--green);opacity:0;transform:scale(.85);pointer-events:none}
+.ringbox.ok::after{animation:w-lock-ripple 1s var(--ease-out-expo) forwards}
+@keyframes w-lock-ripple{0%{opacity:.75;transform:scale(.92)}100%{opacity:0;transform:scale(1.55)}}
+
+#return{align-self:flex-start;display:flex;align-items:center;gap:8px;color:var(--mut);font-size:14px;cursor:pointer;min-height:30px;transition:color .18s,transform .18s var(--ease)}
+.panel nav button,#return{background:transparent;border:none;font-family:inherit}
+#return:hover{color:var(--fg);transform:translateX(-2px)}
+.sandbox{color:var(--green);font-size:14px}
+#cform .input input{background:none;border:0;border-bottom:1px solid var(--line2);border-radius:0;padding-left:0;box-shadow:none;height:46px}
+#cform .input input:focus{border-color:var(--fg)}#cform .input.err input{border-color:var(--red)}#cform .caret,#cform .mirror{left:0}
+body:has(#pv-screens) #cform .fine{display:none}
+
+/* ---------- Auto Mode Listening + App Fallback ---------- */
+.listening{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding-bottom:3cqh}
+.listening h1{font-size:clamp(24px,6cqw,32px);letter-spacing:-.04em;font-weight:550;overflow-wrap:anywhere;max-width:100%}
+.listening p{color:var(--mut);font-size:15px;margin-top:8px;line-height:1.5;text-wrap:balance}
+.listening #match-note:not(:empty){color:var(--amber)}
+.route-line{display:flex;align-items:center;gap:12px;width:100%;margin-bottom:28px}
+.route-symbol{width:66px;height:66px;flex:none;color:var(--fg);overflow:visible}
+.route-symbol .rs-exit{stroke:var(--green)}
+.route-symbol .rs-node{fill:var(--green)}
+.route-line:before,.route-line:after{content:'';flex:1;height:2px;background:linear-gradient(to right,transparent 35%,var(--green) 50%,transparent 51%) 100% 0/250% 100% no-repeat,repeating-linear-gradient(90deg,var(--line2) 0 4px,transparent 4px 10px);animation:trace 3s ease-in-out infinite;mask-image:linear-gradient(to right,transparent,#000)}
+.route-line:after{transform:scaleX(-1)}
+@keyframes trace{to{background-position:0 0,0 0}}
+.win .monitor #auto-stop{border-radius:4px}
+[data-phase=located] .route-line:before,[data-phase=located] .route-line:after{background:var(--green);animation:none}
+
+.auto-fallback{margin-top:22px;font-size:12.5px;color:var(--dim);display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}
+.link-inline{background:none;border:0;padding:2px 0;color:var(--mut);font-size:12.5px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line2);transition:color .18s,text-decoration-color .18s}
+.link-inline:hover{color:var(--green);text-decoration-color:var(--green)}
+
+.auto-app-chip{margin-top:16px;display:inline-flex;align-items:center;gap:8px;padding:6px 10px 6px 12px;border-radius:4px;background:var(--s2);border:1px solid var(--line2);font-size:12.5px;color:var(--fg);max-width:100%}
+.auto-app-chip .dot{width:6px;height:6px;border-radius:50%;background:var(--green);flex:none}
+.auto-app-chip .app-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
+.auto-app-chip button{background:none;border:0;color:var(--mut);font-size:12px;cursor:pointer;padding:2px 5px;border-radius:3px;transition:color .15s,background .15s}
+.auto-app-chip button:hover{color:var(--fg);background:var(--s3)}
+
+/* ---------- Per-App Split Tunnel Selector (Modal & Picker) ---------- */
+.split-apps-box{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:6px;background:var(--bg);border:1px solid var(--line)}
+.app-chips{display:flex;flex-wrap:wrap;gap:6px}
+.app-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:4px;background:var(--s2);border:1px solid var(--line2);font-size:12px;color:var(--fg);max-width:100%}
+.app-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px}
+.app-chip button{background:none;border:0;color:var(--mut);cursor:pointer;font-size:14px;line-height:1;padding:0 2px}
+.app-chip button:hover{color:var(--red)}
+.app-pick-row{display:flex;gap:6px;align-items:center}
+.app-pick-row .m-input{height:34px;font-size:13px;padding:0 10px;flex:1;min-width:0}
+
+.app-picker-bar{display:flex;gap:6px;align-items:center}
+.app-picker-bar .m-input{height:38px;font-size:13.5px;flex:1;min-width:0}
+.app-list{display:flex;flex-direction:column;gap:4px;max-height:310px;overflow-y:auto;padding-right:2px}
+.app-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:4px;border:1px solid transparent;background:var(--bg);cursor:pointer;text-align:left;width:100%;transition:background .15s,border-color .15s}
+.app-row:hover{background:var(--s2);border-color:var(--line2)}
+.app-row.picked{background:var(--s2);border-color:rgba(25,210,110,.5)}
+.app-row-l{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.app-row-t{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:500;color:var(--fg)}
+.app-row-t span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-row-s{font-size:11.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-row-r{display:flex;align-items:center;gap:6px;flex:none;font-size:11.5px;color:var(--mut)}
+.app-badge{font-size:10.5px;font-weight:600;padding:1px 5px;border-radius:3px;background:rgba(25,210,110,.14);color:var(--green);letter-spacing:.02em;text-transform:uppercase}
+.app-live{color:var(--green);font-size:11.5px}
+.app-empty{padding:26px 12px;text-align:center;font-size:13px;color:var(--mut)}
+
+/* ---------- Fast-Connect & One-Click Better-Route Banner ---------- */
+.fast-conn{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px}
+.fast-conn .card:first-child{border-top:0}
+.better-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 11px;border-radius:4px;background:rgba(25,210,110,.08);border:1px solid rgba(25,210,110,.28);animation:in .32s var(--ease-out-expo)}
+.better-banner[hidden]{display:none!important}
+.screen[data-screen=connected]:has(.better-banner:not([hidden])){gap:8px}
+.screen[data-screen=connected]:has(.better-banner:not([hidden])) .card.hero{padding:10px 0 6px}
+.screen[data-screen=connected]:has(.better-banner:not([hidden])) .card.game{padding:10px 0}
+.screen[data-screen=connected]:has(.better-banner:not([hidden])) .tiles canvas{height:38px}
+.screen[data-screen=connected]:has(.better-banner:not([hidden])) .tile{padding:8px 10px}
+.bb-l{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.bb-ic{width:28px;height:28px;border-radius:4px;background:rgba(25,210,110,.14);color:var(--green);display:grid;place-items:center;flex:none}
+.bb-ic svg{width:15px;height:15px}
+.bb-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+.bb-title{font-size:12.5px;font-weight:600;color:var(--green);letter-spacing:-.01em}
+.bb-sub{font-size:11.5px;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bb-r{display:flex;align-items:center;gap:6px;flex:none}
+.better-banner .btn.primary{height:30px;padding:0 12px;font-size:12.5px;font-weight:600;background:var(--green);color:#04120a}
+.better-banner .btn.primary:hover{filter:brightness(1.08)}
+.bb-x{width:26px;height:26px;border-radius:4px;background:transparent;border:0;color:var(--mut);display:grid;place-items:center;cursor:pointer;transition:color .15s,background .15s}
+.bb-x:hover{color:var(--fg);background:rgba(255,255,255,.06)}
+.shadow-hint{margin-left:auto;font-size:11.5px;color:var(--dim)}
+
+@media(prefers-reduced-motion:reduce){
+  .route-line:before,.route-line:after,.w-aura,.w-horizon,.w-horizon::after,.w-mark *,.w-word span,.w-tag,.win #begin,.ringbox::after{animation:none!important}
+  .w-aura,.w-horizon,.w-word span,.w-tag,.win #begin{opacity:1!important;transform:none!important;filter:none!important}
+  .w-mark .wm-frame,.w-mark .wm-exit{stroke-dashoffset:0!important}
+  .w-mark .wm-node{transform:none!important}
+  .welcome,.screen #cform,.screen #cform [data-s]{transition:none!important;transform:none!important;filter:none!important}
+}

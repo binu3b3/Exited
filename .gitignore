@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# PyInstaller build intermediates
+build/
+dist/
+*.spec
+/releases/
+/vendor/
+
+# Local credentials, session data and keys
+.env
+.env.*
+credentials.dat
+credentials.new
+routes.json
+routes.new
+*.ovpn
+*.key
+*.pem
+*.pfx
+*.p12
+
+# Local prototypes, superseded docs and design exports
+/assets/design/
+/assets/routepilot.ico
+/assets/*.svg
+/assets/png/
+/PROJECT_STRUCTURE.md
+/scripts/build_alpha.cmd
+/docs/screenshots/*-en.png
+/docs/screenshots/ready-ko.png
+/docs/screenshots/select-ko.png
+/docs/screenshots/connected-ko.png
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local test logs / captures
+*.log
+*.csv
