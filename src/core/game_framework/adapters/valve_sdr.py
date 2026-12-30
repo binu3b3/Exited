@@ -33,6 +33,7 @@ _SDR_CACHE: dict[str, Any] = {
     'by_ip': {},       # '146.66.152.36' -> (pop_code, desc, lat, lon)
     'by_prefix': {},   # '146.66.152.'   -> (pop_code, desc, lat, lon)
     'by_pop': {},      # 'seo'           -> (pop_code, desc, lat, lon)
+    'pop_ips': {},     # 'seo'           -> ['146.66.152.36', ...]
 }
 
 # Built-in fallback Valve SDR POP coordinates (used offline or if GetSDRConfig fails)
@@ -132,6 +133,7 @@ def load_valve_sdr_config(*, timeout: float = 3.0, force: bool = False) -> dict[
     by_ip: dict[str, tuple[str, str, float, float]] = {}
     by_prefix: dict[str, tuple[str, str, float, float]] = {}
     by_pop: dict[str, tuple[str, str, float, float]] = {}
+    pop_ips: dict[str, list[str]] = {}
 
     for code_raw, pinfo in pops.items():
         if not isinstance(pinfo, dict):
@@ -147,6 +149,7 @@ def load_valve_sdr_config(*, timeout: float = 3.0, force: bool = False) -> dict[
         desc = str(pinfo.get('desc') or code.upper()).strip()
         entry = (code, desc, lat, lon)
         by_pop[code] = entry
+        rel_list: list[str] = []
         for relay in (pinfo.get('relays') or ()):
             if not isinstance(relay, dict):
                 continue
@@ -154,16 +157,52 @@ def load_valve_sdr_config(*, timeout: float = 3.0, force: bool = False) -> dict[
             if not is_public_ipv4(rip):
                 continue
             by_ip[rip] = entry
+            if rip not in rel_list:
+                rel_list.append(rip)
             parts = rip.split('.')
             if len(parts) == 4:
                 by_prefix.setdefault(f'{parts[0]}.{parts[1]}.{parts[2]}.', entry)
+        if rel_list:
+            pop_ips[code] = rel_list
 
     with _SDR_CACHE_LOCK:
         _SDR_CACHE['fetched_at'] = now
         _SDR_CACHE['by_ip'] = by_ip
         _SDR_CACHE['by_prefix'] = by_prefix
         _SDR_CACHE['by_pop'] = by_pop
+        _SDR_CACHE['pop_ips'] = pop_ips
         return _SDR_CACHE
+
+
+def get_valve_pop_relay_ips(
+    ip: str | None,
+    pop_hint: str | None = None,
+    *,
+    fetch_remote: bool = True,
+) -> list[str]:
+    """Return all Valve SDR relay IPv4 addresses belonging to the same POP as `ip` / `pop_hint`."""
+    ip_str = (ip or '').strip()
+    pop_key = (pop_hint or '').strip().lower()
+    if fetch_remote:
+        cfg = load_valve_sdr_config()
+    else:
+        with _SDR_CACHE_LOCK:
+            cfg = _SDR_CACHE
+
+    code = pop_key
+    if not code and ip_str:
+        entry = cfg['by_ip'].get(ip_str)
+        if entry is None:
+            parts = ip_str.split('.')
+            if len(parts) == 4:
+                entry = cfg['by_prefix'].get(f'{parts[0]}.{parts[1]}.{parts[2]}.')
+        if entry is not None:
+            code = entry[0]
+
+    ips = list(cfg.get('pop_ips', {}).get(code, ())) if code else []
+    if ip_str and is_public_ipv4(ip_str) and ip_str not in ips:
+        ips.insert(0, ip_str)
+    return ips
 
 
 def resolve_valve_sdr_location(

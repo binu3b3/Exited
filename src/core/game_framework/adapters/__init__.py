@@ -9,6 +9,7 @@ from .valve_sdr import (
     Dota2Adapter,
     VALVE_POP_LOCATIONS,
     ValveSDRAdapter,
+    get_valve_pop_relay_ips,
     parse_valve_console_log,
     resolve_valve_sdr_location,
 )
@@ -26,6 +27,7 @@ __all__ = [
     'VALVE_POP_LOCATIONS',
     'ValorantAdapter',
     'ValveSDRAdapter',
+    'get_valve_pop_relay_ips',
     'parse_lol_cmdline',
     'parse_valorant_log',
     'parse_valve_console_log',

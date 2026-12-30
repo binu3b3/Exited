@@ -2184,16 +2184,57 @@ class RoutePilotController:
             if not champions:
                 raise tunnel.RouteError(self._msg('No candidate VPN servers available.', '연결 가능한 VPN 서버가 없습니다.'))
 
-            # Fast-First Top-1 Auto Mode: quick 3-packet Direct baseline (~0.7s) -> connect Top 1 immediately!
-            custom_targets = {probe_target: target_ip} if target_ip else None
+            # Fast-First Top-1 Auto Mode: quick Direct baseline -> connect Top 1 immediately!
+            # Valve SDR games (CS2, Dota 2, Deadlock) already route over Valve's private backbone
+            # via the nearest front relay:
+            #  1) If Direct RTT to that front relay is already <= 18 ms, NEVER hijack the active
+            #     match socket with a VPN test (which forces Valve SDR to fail over to a slower relay!).
+            #  2) Otherwise, probe a sibling relay IP in the same POP first so CS2's live match
+            #     connection stays untouched unless VPN genuinely beats Direct by >= 5 ms, and only
+            #     then route the full POP relay cluster cleanly together!
+            is_valve_sdr = match.game_id in ('cs2', 'dota2', 'deadlock')
+            valve_pop_ips: list[str] = []
+            valve_probe_ip: str | None = None
+            if is_valve_sdr and target_ip:
+                try:
+                    from game_framework.adapters.valve_sdr import get_valve_pop_relay_ips
+                    valve_pop_ips = get_valve_pop_relay_ips(match.remote_ip, match.platform_id)
+                    sibling = next((rip for rip in valve_pop_ips if rip != match.remote_ip), None)
+                    if sibling:
+                        valve_probe_ip = sibling
+                except Exception:
+                    valve_pop_ips = []
+
+            probe_samples = 5 if is_valve_sdr else 3
+            min_gain_ms = 5.0 if is_valve_sdr else 3.0
+
+            effective_probe_ip = valve_probe_ip or target_ip
+            custom_targets = {probe_target: effective_probe_ip} if effective_probe_ip else None
             self.engine.initialize('', custom_targets=custom_targets)
-            resolved_probe_ip = self.engine.addresses.get(probe_target) or target_ip or match.remote_ip
+            resolved_probe_ip = self.engine.addresses.get(probe_target) or effective_probe_ip or match.remote_ip
             direct_stats = self._measure_quick_probe(
-                probe_target, resolved_probe_ip, probe_type, probe_port, self._cancel, samples=3
+                probe_target, resolved_probe_ip, probe_type, probe_port, self._cancel, samples=probe_samples
             )
             direct_ms_res = round(direct_stats.median, 1) if direct_stats.median is not None else None
             if self._auto_stop.is_set() or self._cancel.is_set():
                 raise InterruptedError
+
+            if is_valve_sdr and direct_ms_res is not None and direct_ms_res <= 18.0:
+                with self._lock:
+                    self.scan['target_ip'] = match.remote_ip
+                    self.scan['direct_ms'] = direct_ms_res
+                    self.scan['winner'] = DIRECT
+                    self.busy = False
+                    self.auto_mode['status'] = 'connected'
+                self._toast(
+                    'info',
+                    self._msg(
+                        f'{match.game} Valve SDR direct relay is already optimal ({direct_ms_res} ms) · Staying Direct.',
+                        f'{match.game} Valve SDR 직결 릴레이({direct_ms_res} ms)가 이미 최적입니다 · 직결 유지 (인게임 핑은 Valve 백본 전체 RTT 기준).',
+                    ),
+                )
+                self._start_direct_monitoring()
+                return
 
             with self._lock:
                 self.scan['target_ip'] = resolved_probe_ip
@@ -2211,11 +2252,16 @@ class RoutePilotController:
             last_error: str | None = None
             # Auto Mode uses Split Tunnel by default: route ONLY the detected game's match server
             # IP(s) and telemetry probe target through VPN, keeping the rest of the PC on local ISP!
+            # For Valve SDR with a sibling relay IP, route ONLY the sibling IP during verification
+            # so the live CS2 match connection is never disrupted if VPN isn't faster.
             split_targets: dict[str, str] = {probe_target: resolved_probe_ip}
-            if match.remote_ip and match.remote_ip != resolved_probe_ip:
+            deferred_valve_ips: list[str] = []
+            if is_valve_sdr and valve_probe_ip:
+                deferred_valve_ips = list(dict.fromkeys([match.remote_ip, *valve_pop_ips]))
+            elif match.remote_ip and match.remote_ip != resolved_probe_ip:
                 split_targets[f'game:{match.remote_ip}'] = match.remote_ip
             active_split_apps = list(forced_split_apps or ([match.process] if match.source == 'manual_app' else []))
-            if active_split_apps:
+            if active_split_apps and not (is_valve_sdr and valve_probe_ip):
                 try:
                     for gm in autodetect.get_process_public_endpoints(active_split_apps, include_web_ports=True):
                         for ep in gm.get('endpoints', []):
@@ -2249,15 +2295,15 @@ class RoutePilotController:
             if connected_srv is None:
                 raise tunnel.RouteError(last_error or self._msg('Auto-connect failed.', '자동 연결에 실패했습니다.'))
 
-            # Quick 3-packet post-connect verification: never keep VPN in Auto Mode if gain < 3 ms!
+            # Quick post-connect verification: never keep VPN in Auto Mode if gain < threshold!
             vpn_stats = self._measure_quick_probe(
-                probe_target, resolved_probe_ip, probe_type, probe_port, self._cancel, samples=3
+                probe_target, resolved_probe_ip, probe_type, probe_port, self._cancel, samples=probe_samples
             )
             vpn_ms_res = round(vpn_stats.median, 1) if vpn_stats.median is not None else None
             if (
                 direct_ms_res is not None
                 and vpn_ms_res is not None
-                and (direct_ms_res - vpn_ms_res) < 3.0
+                and (direct_ms_res - vpn_ms_res) < min_gain_ms
             ):
                 try:
                     self.engine.disconnect()
@@ -2268,6 +2314,16 @@ class RoutePilotController:
                     self.auto_mode['status'] = 'connected'
                 self._start_direct_monitoring()
                 return
+
+            # VPN genuinely beats Direct! For Valve SDR, now route the entire POP relay cluster
+            # atomically so CS2 doesn't split traffic across VPN + Direct relays.
+            if is_valve_sdr:
+                for rip in deferred_valve_ips or valve_pop_ips:
+                    if rip and rip != resolved_probe_ip:
+                        try:
+                            self.engine.ensure_split_route(rip)
+                        except Exception:
+                            pass
 
             resolved_ip = self.engine.addresses.get(probe_target) or target_ip or match.remote_ip
             direct_ms = direct_ms_res
