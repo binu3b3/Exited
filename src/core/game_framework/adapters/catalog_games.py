@@ -23,9 +23,6 @@ ONLINE_GAME_CATALOG: tuple[GameSpec, ...] = (
     GameSpec('overwatch2', 'Overwatch 2', 'Blizzard', ('overwatch.exe',), True),
     GameSpec('apex', 'Apex Legends', 'EA / Respawn', ('r5apex.exe', 'r5apex_dx12.exe'), True),
     GameSpec('pubg', 'PUBG: Battlegrounds', 'Krafton', ('tslgame.exe',), True),
-    GameSpec('cs2', 'Counter-Strike 2', 'Valve', ('cs2.exe',), True),
-    GameSpec('dota2', 'Dota 2', 'Valve', ('dota2.exe',), True),
-    GameSpec('deadlock', 'Deadlock', 'Valve', ('deadlock.exe', 'project8.exe'), True),
     GameSpec('fortnite', 'Fortnite', 'Epic Games', ('fortniteclient-win64-shipping.exe',), True),
     GameSpec('tarkov', 'Escape from Tarkov', 'Battlestate', ('escapefromtarkov.exe',), True),
     GameSpec('lostark', 'Lost Ark', 'Smilegate', ('lostark.exe',), False),
@@ -71,6 +68,10 @@ class CatalogGameAdapter(GameAdapter):
             return None
         proc = procs[0]
         ep = pick_best_game_socket(snapshot.sockets(proc.pid), prefer_udp=self.spec.prefer_udp)
+        if ep is None and self.spec.prefer_udp:
+            flows = snapshot.udp_flows(proc.pid, min_packets=10, min_bytes=600, max_age_sec=4.5)
+            if flows:
+                ep = flows[0]
         if ep is not None:
             return GameSession(
                 game_id=self.game_id,

@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import ctypes
 import json
+import os
 from pathlib import Path
+import subprocess
 import sys
 import threading
 from typing import Any
@@ -54,6 +56,12 @@ class DesktopBridge:
 
     def open_nord_manual_url(self) -> dict[str, Any]:
         return self._ctrl.open_nord_manual_url()
+
+    def check_for_updates(self) -> dict[str, Any]:
+        return self._ctrl.check_for_updates()
+
+    def open_update_url(self) -> dict[str, Any]:
+        return self._ctrl.open_update_url()
 
     def refresh_catalog(self) -> dict[str, Any]:
         return self._ctrl.refresh_catalog()
@@ -194,7 +202,32 @@ class DesktopBridge:
         return {'ok': True}
 
 
+def _maybe_auto_elevate() -> bool:
+    """Relaunch elevated on Windows by default so users never need manual Admin restart."""
+    if not tunnel.WINDOWS or tunnel.elevated():
+        return False
+    if '--no-elevate' in sys.argv or os.environ.get('EXITED_NO_ELEVATE') == '1':
+        return False
+    extra_args = [a for a in sys.argv[1:] if a != '--no-elevate']
+    if getattr(sys, 'frozen', False):
+        exe = sys.executable
+        params = subprocess.list2cmdline([*extra_args, '--no-elevate'])
+        cwd = str(Path(exe).parent)
+    else:
+        exe = sys.executable
+        script = str(Path(__file__).resolve())
+        params = subprocess.list2cmdline([script, *extra_args, '--no-elevate'])
+        cwd = str(_SRC_DIR.parent)
+    try:
+        rc = ctypes.windll.shell32.ShellExecuteW(None, 'runas', exe, params, cwd, 1)
+    except Exception:
+        return False
+    return bool(rc and rc > 32)
+
+
 def main() -> None:
+    if _maybe_auto_elevate():
+        return
     if tunnel.WINDOWS:
         try:
             ctypes.windll.shcore.SetProcessDpiAwareness(1)

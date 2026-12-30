@@ -38,6 +38,8 @@
       pill_connected: 'Connected',
       pill_auto: 'Auto Mode',
       tb_cred: 'Reset credentials',
+      tb_update: 'Update {ver}',
+      tb_update_tip: 'New release {ver} available on GitHub Releases',
       tb_min: 'Minimize',
       tb_close: 'Close',
       intro_welcome: 'Welcome to',
@@ -253,6 +255,8 @@
       pill_connected: '연결됨',
       pill_auto: 'Auto Mode',
       tb_cred: '계정 재설정',
+      tb_update: '업데이트 {ver}',
+      tb_update_tip: 'GitHub Releases에 새 버전({ver})이 출시되었습니다',
       tb_min: '최소화',
       tb_close: '종료',
       intro_welcome: '환영합니다',
@@ -661,38 +665,53 @@
   /* ---------- canvas helpers ---------- */
   function prep(c) {
     if (!c) return null;
-    const d = Math.min(2, devicePixelRatio || 1) * 1.5;
-    c.width = Math.round((c.offsetWidth || 160) * d);
-    c.height = Math.round((c.offsetHeight || 46) * d);
+    const d = Math.min(2, devicePixelRatio || 1);
+    const w = c.offsetWidth || 160;
+    const h = c.offsetHeight || 46;
+    c.width = Math.round(w * d);
+    c.height = Math.round(h * d);
     const x = c.getContext('2d');
     x.setTransform(d, 0, 0, d, 0, 0);
-    return { x, w: c.offsetWidth || 160, h: c.offsetHeight || 46 };
+    return { x, w, h, grads: Object.create(null) };
   }
   function spark(g, data, { color = '#f2f2f2', lo, hi, frac = 0, fill = true, width = 1.5, pad = 3 } = {}) {
     if (!g || data.length < 2) return;
     const { x, w, h } = g;
     x.clearRect(0, 0, w, h);
-    const valid = data.filter((v) => v != null);
-    if (valid.length < 2) return;
-    const mn = lo ?? Math.min(...valid), mx = hi ?? Math.max(...valid);
+    let mn = lo, mx = hi, validCount = 0;
+    if (mn == null || mx == null) {
+      let dMin = Infinity, dMax = -Infinity;
+      for (let i = 0; i < data.length; i++) {
+        const v = data[i];
+        if (v != null) { validCount++; if (v < dMin) dMin = v; if (v > dMax) dMax = v; }
+      }
+      if (validCount < 2) return;
+      if (mn == null) mn = dMin;
+      if (mx == null) mx = dMax;
+    }
     const span = Math.max(mx - mn, 1e-6);
     const step = w / Math.max(1, data.length - 2);
     const pts = [];
-    data.forEach((v, i) => {
+    for (let i = 0; i < data.length; i++) {
+      const v = data[i];
       if (v != null) pts.push([(i - frac) * step, h - pad - ((v - mn) / span) * (h - pad * 2)]);
-    });
+    }
     if (pts.length < 2) return;
     x.beginPath(); x.moveTo(pts[0][0], pts[0][1]);
     for (let i = 1; i < pts.length - 1; i++) {
       const mxp = (pts[i][0] + pts[i + 1][0]) / 2, myp = (pts[i][1] + pts[i + 1][1]) / 2;
       x.quadraticCurveTo(pts[i][0], pts[i][1], mxp, myp);
     }
-    x.lineTo(pts.at(-1)[0], pts.at(-1)[1]);
+    x.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
     x.lineWidth = width; x.lineJoin = 'round'; x.lineCap = 'round'; x.strokeStyle = color; x.stroke();
     if (fill) {
-      x.lineTo(pts.at(-1)[0], h); x.lineTo(pts[0][0], h); x.closePath();
-      const gr = x.createLinearGradient(0, 0, 0, h);
-      gr.addColorStop(0, color.replace(')', ' / .18)')); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      x.lineTo(pts[pts.length - 1][0], h); x.lineTo(pts[0][0], h); x.closePath();
+      let gr = g.grads[color];
+      if (!gr) {
+        gr = x.createLinearGradient(0, 0, 0, h);
+        gr.addColorStop(0, color.replace(')', ' / .18)')); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.grads[color] = gr;
+      }
       x.fillStyle = gr; x.fill();
     }
   }
@@ -706,16 +725,28 @@
     });
     x.strokeStyle = MUT; x.lineWidth = 1.1; x.setLineDash([2, 2]); x.stroke(); x.setLineDash([]);
   }
-  function tween(el, to, d = 1, dur = 420) {
+  function tween(el, to, d = 1, dur = 360) {
     if (!el || to == null || !Number.isFinite(Number(to))) return;
-    const from = parseFloat(el.dataset.v ?? to); el.dataset.v = to;
+    const target = Number(to);
+    const from = parseFloat(el.dataset.v ?? target);
+    el.dataset.v = target;
+    if (el._tweenRaf) { cancelAnimationFrame(el._tweenRaf); el._tweenRaf = 0; }
+    if (document.hidden || Math.abs(target - from) < 0.05) {
+      el.textContent = fmt(target, d);
+      return;
+    }
     const t0 = performance.now();
     const step = (now) => {
       const k = clamp((now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = fmt(from + (to - from) * e, d);
-      if (k < 1) requestAnimationFrame(step);
+      el.textContent = fmt(from + (target - from) * e, d);
+      if (k < 1 && el.isConnected && !document.hidden) {
+        el._tweenRaf = requestAnimationFrame(step);
+      } else {
+        el.textContent = fmt(target, d);
+        el._tweenRaf = 0;
+      }
     };
-    requestAnimationFrame(step);
+    el._tweenRaf = requestAnimationFrame(step);
   }
 
   function smoothCaret(wrap) {
@@ -1211,7 +1242,6 @@
         <button id="return" type="button">${I.back} ${esc(t('intro_back'))}</button>
         <div class="cred-hero" data-s>
           <h1>${t('onb_title')}</h1>
-          <p>${t('onb_desc')}</p>
         </div>
         <div class="fields">
           <div class="field" data-s>
@@ -1227,7 +1257,6 @@
         <p class="err-msg" id="cerr" role="alert"></p>
         <div data-s style="display:flex;flex-direction:column;gap:12px">
           <button class="btn primary lg" id="csub" type="button"><span class="lbl">${t('onb_login')}</span></button>
-          <p class="fine">${t('onb_fine')}</p>
           <div style="text-align:center"><button type="button" id="nord-url" class="fine-link" aria-haspopup="dialog">${t('onb_link')}</button></div>
         </div>
       </div>
@@ -1979,13 +2008,21 @@
 
       const g = prep($('#fld', el));
       const COLS = 32, ROWS = 15, N = COLS * ROWS;
+      const gx = g ? g.w / COLS : 14, gy = g ? g.h / ROWS : 10;
       const dots = Array.from({ length: N }, (_, i) => ({
-        i, ms: null, t: (i / N) * 850, cand: false,
+        i,
+        cx: gx * (i % COLS) + gx / 2,
+        cy: gy * ((i / COLS) | 0) + gy / 2,
+        ms: null,
+        col: '#262626',
+        t: (i / N) * 850,
+        cand: false,
       }));
       const order = dots.map((_, i) => i).sort(() => Math.random() - 0.5);
       order.forEach((idx, k) => { dots[idx].t = (k / N) * 820 + Math.random() * 60; });
 
-      let t0 = performance.now(), fleetLoaded = false, dimT = 0;
+      let t0 = performance.now(), fleetLoaded = false, dimT = 0, scanDone = false, lastDraw = 0;
+      const fclEl = $('#fcl', el);
       const rowEls = new Map();
       const probeData = new Map();
 
@@ -1999,6 +2036,7 @@
         for (let i = 0; i < N; i++) {
           const val = rtts[i % rtts.length];
           dots[i].ms = val;
+          dots[i].col = val != null ? absCol(val) : '#262626';
           if (val != null && candSet.has(val) && marked < 4) {
             dots[i].cand = true;
             marked++;
@@ -2006,7 +2044,7 @@
         }
         const fs = sc.fleet_stats;
         if (fs) {
-          $('#fcl', el).textContent = t('scan_fcl_done', {
+          fclEl.textContent = t('scan_fcl_done', {
             alive: fs.alive_subnets,
             total: fs.total_subnets,
             servers: fs.total_servers.toLocaleString(),
@@ -2020,30 +2058,39 @@
 
       const draw = (now) => {
         if (!g) return;
+        if (document.hidden) {
+          if (!scanDone) rafId = requestAnimationFrame(draw);
+          return;
+        }
+        const dimmed = dimT ? clamp((now - dimT) / 500) : 0;
+        const minStep = (fleetLoaded && dimmed >= 1) ? 55 : 28;
+        if (lastDraw && now - lastDraw < minStep && !scanDone) {
+          rafId = requestAnimationFrame(draw);
+          return;
+        }
+        lastDraw = now;
         const dt = now - t0, { x, w, h } = g;
         x.clearRect(0, 0, w, h);
-        const gx = w / COLS, gy = h / ROWS;
         let seen = 0;
-        const dimmed = dimT ? clamp((now - dimT) / 500) : 0;
-        for (const d of dots) {
-          const cx = gx * (d.i % COLS) + gx / 2, cy = gy * ((d.i / COLS) | 0) + gy / 2;
+        for (let i = 0; i < N; i++) {
+          const d = dots[i];
           const on = fleetLoaded || dt >= d.t;
           if (on) seen++;
           const pop = on ? clamp((dt - d.t) / 220) : 0;
           x.globalAlpha = on ? (d.cand ? 1 : 1 - dimmed * 0.78) : 1;
-          x.fillStyle = on ? (d.ms != null ? absCol(d.ms) : '#262626') : '#1a1a1a';
-          x.beginPath(); x.arc(cx, cy, 1.6 + (on ? (1 - pop) * 1.4 + 0.45 : 0), 0, 7); x.fill();
+          x.fillStyle = on ? d.col : '#1a1a1a';
+          x.beginPath(); x.arc(d.cx, d.cy, 1.6 + (on ? (1 - pop) * 1.4 + 0.45 : 0), 0, 7); x.fill();
           if (d.cand && dimmed) {
             x.globalAlpha = dimmed; x.strokeStyle = '#f2f2f2'; x.lineWidth = 1;
-            x.beginPath(); x.arc(cx, cy, 5 + Math.sin(now / 260 + d.i) * 0.8, 0, 7); x.stroke();
+            x.beginPath(); x.arc(d.cx, d.cy, 5 + Math.sin(now / 260 + d.i) * 0.8, 0, 7); x.stroke();
           }
         }
         x.globalAlpha = 1;
         if (!fleetLoaded) {
-          $('#fcl', el).textContent = t('scan_fcl_run', { seen: Math.min(seen, 480) });
+          fclEl.textContent = t('scan_fcl_run', { seen: Math.min(seen, 480) });
           phBar(1, Math.min(0.92, dt / 900));
         }
-        rafId = requestAnimationFrame(draw);
+        if (!scanDone) rafId = requestAnimationFrame(draw);
       };
       rafId = requestAnimationFrame(draw);
 
@@ -2111,6 +2158,7 @@
           setPill('busy', t('pill_verifying'));
         }
         if (sc.phase === 'complete') {
+          scanDone = true;
           ph(2).classList.replace('on', 'done'); phBar(2, 1);
           const routes = sc.routes || [];
           routes.forEach((r, i) => {
@@ -2268,14 +2316,22 @@
       setPill('ok', direct ? t('pill_monitoring') : t('pill_connected'));
 
       const H = { ping: [], jit: [], loss: [], rx: [], tx: [], game: [] };
-      let G = null, pushT = performance.now(), gameDetectedName = null;
+      let G = null, pushT = performance.now(), gameDetectedName = null, lastPaint = 0;
+      const wakeFrame = () => {
+        if (!rafId && !document.hidden) {
+          lastPaint = 0;
+          rafId = requestAnimationFrame(frame);
+        }
+      };
       later(() => {
         G = { ping: prep($('#c-ping', el)), jit: prep($('#c-jit', el)), loss: prep($('#c-loss', el)), tr: prep($('#c-tr', el)), gc: null };
+        wakeFrame();
       }, 30);
 
       const applyTelemetry = (tm) => {
         if (!tm) return;
         pushT = performance.now();
+        wakeFrame();
         const hist = tm.history || [];
         H.ping = hist.map((p) => p.ping);
         H.jit = hist.map((p) => p.jitter);
@@ -2410,18 +2466,22 @@
       };
 
       const frame = (now) => {
-        if (G) {
+        rafId = 0;
+        if (document.hidden || !el.isConnected) return;
+        const elapsed = now - pushT;
+        if (G && (!lastPaint || now - lastPaint >= 50)) {
+          lastPaint = now;
           if (!G.gc && !$('#gp', el).hidden) G.gc = prep($('#gc', el));
-          const f = clamp((now - pushT) / 1000);
-          const lastP = H.ping.filter((v) => v != null).at(-1);
-          const pc = direct || dirMs == null || (lastP != null && lastP <= dirMs + 0.05) ? GREEN : RED;
+          const f = clamp(elapsed / 1000);
           const validP = H.ping.filter((v) => v != null);
+          const lastP = validP.length ? validP[validP.length - 1] : null;
+          const pc = direct || dirMs == null || (lastP != null && lastP <= dirMs + 0.05) ? GREEN : RED;
           if (validP.length >= 2) {
             spark(G.ping, H.ping, { color: pc, frac: f, lo: Math.min(...validP) - 2, hi: Math.max(...validP) + 2 });
           }
           const validJ = H.jit.filter(Number.isFinite);
           if (validJ.length >= 2) {
-            spark(G.jit, H.jit, { color: (validJ.at(-1) || 0) > 6 ? RED : GREEN, frac: f, lo: 0, hi: Math.max(8, ...validJ) });
+            spark(G.jit, H.jit, { color: (validJ[validJ.length - 1] || 0) > 6 ? RED : GREEN, frac: f, lo: 0, hi: Math.max(8, ...validJ) });
           }
           if (H.loss.length >= 2) {
             spark(G.loss, H.loss, { color: H.loss.slice(-4).some((v) => v > 0) ? RED : GREEN, frac: f, lo: 0, hi: 100 });
@@ -2435,9 +2495,12 @@
             spark(G.gc, H.game, { color: GREEN, frac: f, fill: false, width: 1.3, pad: 2 });
           }
         }
-        rafId = requestAnimationFrame(frame);
+        // Only keep scrolling during the 1s telemetry window; stop idling once settled until next tick
+        if (elapsed < 1050) {
+          rafId = requestAnimationFrame(frame);
+        }
       };
-      rafId = requestAnimationFrame(frame);
+      wakeFrame();
 
       let activeBetterHost = s.better_route?.host || null;
       const syncBetterRoute = (st) => {
@@ -2525,6 +2588,21 @@
     $('#tb-close').setAttribute('aria-label', t('tb_close'));
 
     $('#tb-cred').hidden = s.screen === 'onboarding' || s.busy || !!s.connection || !!s.auto_mode?.enabled;
+
+    const updBtn = $('#tb-update');
+    if (updBtn) {
+      const upd = s.update;
+      const showUpd = Boolean(upd && upd.available && upd.latest);
+      updBtn.hidden = !showUpd;
+      if (showUpd) {
+        const lbl = $('#tb-update-lbl');
+        if (lbl) lbl.textContent = upd.latest;
+        const tip = t('tb_update_tip', { ver: upd.latest });
+        updBtn.title = tip;
+        updBtn.setAttribute('aria-label', tip);
+      }
+    }
+
     syncDock(s);
   }
 
@@ -2633,6 +2711,8 @@
   });
   $('#tb-min').onclick = () => api().window_minimize();
   $('#tb-close').onclick = () => api().window_close();
+  const tbUpdateBtn = $('#tb-update');
+  if (tbUpdateBtn) tbUpdateBtn.onclick = () => api().open_update_url();
   $('#tb-cred').onclick = async () => {
     const res = await api().delete_credentials();
     if (res && !res.ok && res.error) showToast('error', res.error);

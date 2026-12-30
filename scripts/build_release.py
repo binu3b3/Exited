@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / 'build' / 'release'
 OUT = ROOT / 'releases'
 VENDOR_OPENVPN = ROOT / 'vendor' / 'openvpn'
-VERSION = '0.1'
+VERSION = '0.2'
 
 OPENVPN_MSI_URL = 'https://swupdate.openvpn.org/community/releases/OpenVPN-2.6.22-I001-amd64.msi'
 OPENVPN_MSI_SHA256 = '1e1bb9a712990d1b2b961de7e8df3384964e4fb6f6776a100840f0d9a82ed507'
@@ -35,7 +35,7 @@ def _download_verified(url: str, dest: Path, expected_sha256: str) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.is_file() and sha256(dest.read_bytes()).hexdigest().lower() == expected_sha256:
         return dest
-    req = urllib.request.Request(url, headers={'User-Agent': 'Exited-Release-Builder/0.1'})
+    req = urllib.request.Request(url, headers={'User-Agent': 'Exited-Release-Builder/0.2'})
     with urllib.request.urlopen(req, timeout=60) as resp:
         data = resp.read()
     digest = sha256(data).hexdigest().lower()
@@ -123,7 +123,7 @@ def main() -> None:
     dist = BUILD / 'dist'
     icon = ROOT / 'assets' / 'exited.ico'
     subprocess.run([
-        sys.executable, '-m', 'PyInstaller', '--clean', '--noconfirm', '--windowed', '--onedir', '--noupx',
+        sys.executable, '-m', 'PyInstaller', '--clean', '--noconfirm', '--windowed', '--onedir', '--uac-admin', '--noupx',
         '--name', 'Exited', '--paths', ROOT / 'src' / 'core', '--distpath', dist,
         '--workpath', BUILD / 'work', '--specpath', BUILD, '--icon', icon,
         '--add-data', f'{icon};.',

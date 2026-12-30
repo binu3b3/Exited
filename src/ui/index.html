@@ -12,24 +12,7 @@
 <body>
   <div class="win" role="application" aria-label="Exited">
     <div class="titlebar pywebview-drag-region">
-      <div class="tb-l">
-        <span class="tb-name">Exited</span>
-      </div>
-      <div class="tb-btns">
-        <button type="button" id="tb-cred" class="tb-act" title="Reset credentials" aria-label="Reset credentials" hidden>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
-        </button>
-        <button type="button" id="tb-min" title="Minimize" aria-label="Minimize">
-          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5h10" stroke="currentColor"/></svg>
-        </button>
-        <button type="button" id="tb-close" class="tb-close" title="Close" aria-label="Close">
-          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="m0 0 10 10M10 0 0 10" stroke="currentColor"/></svg>
-        </button>
-      </div>
-    </div>
-
-    <div class="head">
-      <div class="brand">
+      <div class="tb-l brand">
         <svg class="mark" id="brand-mark" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M15 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
           <path class="mark-exit" d="M9.5 12H15" stroke-width="2.6" stroke-linecap="round"/>
@@ -37,8 +20,21 @@
         </svg>
         <span class="brand-word">Exited</span>
       </div>
-      <div class="head-r">
+      <div class="tb-btns">
         <span class="pill" id="pill" role="status"><i></i><span>Disconnected</span></span>
+        <button type="button" id="tb-cred" class="tb-act" title="Reset credentials" aria-label="Reset credentials" hidden>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+        </button>
+        <button type="button" id="tb-update" class="tb-update" title="Update available" aria-label="Update available" hidden>
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+          <span id="tb-update-lbl">Update</span>
+        </button>
+        <button type="button" id="tb-min" title="Minimize" aria-label="Minimize">
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5h10" stroke="currentColor"/></svg>
+        </button>
+        <button type="button" id="tb-close" class="tb-close" title="Close" aria-label="Close">
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="m0 0 10 10M10 0 0 10" stroke="currentColor"/></svg>
+        </button>
       </div>
     </div>
 

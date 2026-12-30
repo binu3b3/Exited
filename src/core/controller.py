@@ -1,6 +1,7 @@
 """UI-agnostic RoutePilot 2.0 application controller and state machine."""
 from __future__ import annotations
 
+import copy
 import ctypes
 import json
 import os
@@ -22,7 +23,10 @@ import probes
 import riot_ping
 import scanner
 import tunnel
+import updater
 import vault
+
+APP_VERSION = updater.APP_VERSION
 
 NORD_MANUAL_URL = 'https://my.nordaccount.com/dashboard/nordvpn/manual-configuration/'
 SETTINGS_PATH = Path(os.environ.get('LOCALAPPDATA') or Path.home() / '.config') / 'RoutePilot' / 'routes.json'
@@ -274,6 +278,7 @@ class RoutePilotController:
         settings_path: Path = SETTINGS_PATH,
         auto_refresh_catalog: bool = True,
         auto_warm_fleet: bool = True,
+        auto_check_updates: bool | None = None,
     ):
         self._emit_fn = emit or (lambda _evt: None)
         self._settings_path = settings_path
@@ -293,6 +298,7 @@ class RoutePilotController:
         self._auto_thread: threading.Thread | None = None
         self._catalog_thread: threading.Thread | None = None
         self._fleet_thread: threading.Thread | None = None
+        self._update_thread: threading.Thread | None = None
         self._catalog_ready = threading.Event()
         self._monitor: monitor.TelemetryMonitor | None = None
 
@@ -332,6 +338,7 @@ class RoutePilotController:
         self.better_route: dict[str, Any] | None = None
         self.shadow_status: str = 'idle'  # 'idle' | 'cooldown' | 'probing' | 'found' | 'done'
         self.shadow_target: str | None = None
+        self.update_info: dict[str, Any] | None = None
         self.auto_mode: dict[str, Any] = self._idle_auto_state()
 
         self._scan_total_vpn = 0
@@ -339,6 +346,8 @@ class RoutePilotController:
 
         if auto_refresh_catalog:
             self.refresh_catalog()
+        if auto_check_updates if auto_check_updates is not None else auto_refresh_catalog:
+            self.check_for_updates()
 
     def _idle_auto_state(self) -> dict[str, Any]:
         return {
@@ -400,6 +409,7 @@ class RoutePilotController:
     def get_state(self) -> dict[str, Any]:
         with self._lock:
             return {
+                'version': APP_VERSION,
                 'locale': self.locale,
                 'is_korean_os': self.is_korean_os,
                 'screen': self.screen,
@@ -419,13 +429,14 @@ class RoutePilotController:
                     'riot_ip': self.settings.get('riot_ip', ''),
                     'custom_hosts': list(self.settings.get('custom_hosts', [])),
                 },
-                'scan': json.loads(json.dumps(self.scan)) if self.scan else None,
+                'scan': copy.deepcopy(self.scan) if self.scan else None,
                 'connection': dict(self.connection) if self.connection else None,
                 'telemetry': dict(self.telemetry) if self.telemetry else None,
                 'better_route': dict(self.better_route) if self.better_route else None,
                 'shadow_status': self.shadow_status,
                 'shadow_target': self.shadow_target,
-                'auto_mode': json.loads(json.dumps(self.auto_mode)),
+                'update': dict(self.update_info) if self.update_info else None,
+                'auto_mode': copy.deepcopy(self.auto_mode),
                 'error': dict(self.error) if self.error else None,
             }
 
@@ -566,6 +577,32 @@ class RoutePilotController:
     def open_nord_manual_url(self) -> dict[str, Any]:
         webbrowser.open(NORD_MANUAL_URL)
         return {'ok': True}
+
+    def check_for_updates(self) -> dict[str, Any]:
+        """Check GitHub Releases in a background thread without blocking UI startup."""
+        with self._lock:
+            if self._update_thread is not None and self._update_thread.is_alive():
+                return {'ok': True, 'status': 'checking'}
+
+        def _check():
+            info = updater.check_latest_release(APP_VERSION)
+            if info is None:
+                return
+            with self._lock:
+                self.update_info = info
+            if info.get('available'):
+                self._emit_state()
+
+        self._update_thread = threading.Thread(target=_check, name='update-check', daemon=True)
+        self._update_thread.start()
+        return {'ok': True, 'status': 'checking'}
+
+    def open_update_url(self) -> dict[str, Any]:
+        with self._lock:
+            url = (self.update_info or {}).get('url')
+        target_url = url if updater.is_safe_release_url(url) else f'{updater.RELEASES_URL}/latest'
+        webbrowser.open(target_url)
+        return {'ok': True, 'url': target_url}
 
     # ------------------------------------------------------------------
     # Settings, Server Catalog & Full-Fleet Warm Scan
@@ -2883,3 +2920,8 @@ class RoutePilotController:
                 self.engine.vpn.stop()
             except Exception:
                 pass
+        try:
+            import game_framework as gf
+            gf.stop_default_sniffer()
+        except Exception:
+            pass

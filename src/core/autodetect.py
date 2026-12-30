@@ -454,6 +454,7 @@ def _collect_proc_endpoints(
     *,
     vpn_local_ip: str | None = None,
     include_web_ports: bool = False,
+    use_udp_sniffer: bool = True,
 ) -> list[dict[str, Any]]:
     """Collect public IPv4 UDP/TCP remote endpoints for a single running process."""
     try:
@@ -463,10 +464,16 @@ def _collect_proc_endpoints(
 
     non_web: list[dict[str, Any]] = []
     web: list[dict[str, Any]] = []
+    unconnected_udp_ports: set[int] = set()
     seen: set[tuple[str, str, int]] = set()
     for c in conns:
         raddr = getattr(c, 'raddr', None)
         if not raddr or not getattr(raddr, 'ip', None):
+            if c.type == socket.SOCK_DGRAM:
+                laddr = getattr(c, 'laddr', None)
+                lport = int(getattr(laddr, 'port', 0) or 0) if laddr else 0
+                if lport > 0:
+                    unconnected_udp_ports.add(lport)
             continue
         rip = str(raddr.ip)
         rport = int(getattr(raddr, 'port', 0) or 0)
@@ -493,6 +500,29 @@ def _collect_proc_endpoints(
             web.append(entry)
         else:
             non_web.append(entry)
+
+    if use_udp_sniffer and unconnected_udp_ports and not non_web:
+        try:
+            flows = gf.default_udp_sniffer().query_ports(
+                unconnected_udp_ports,
+                min_packets=8,
+                min_bytes=400,
+                max_age_sec=4.5,
+            )
+            for f in flows:
+                key = ('UDP', f.remote_ip, f.remote_port)
+                if key in seen:
+                    continue
+                seen.add(key)
+                non_web.append({
+                    'proto': 'UDP',
+                    'remote_ip': f.remote_ip,
+                    'remote_port': f.remote_port,
+                    'local_ip': f.local_ip,
+                    'routed_via_vpn': bool(vpn_local_ip and f.local_ip == vpn_local_ip),
+                })
+        except Exception:
+            pass
 
     # Prefer UDP non-web, then TCP non-web, and optionally include web ports (443/8443/etc.)
     non_web.sort(key=lambda e: (e['proto'] != 'UDP', e['remote_ip'], e['remote_port']))
@@ -525,7 +555,7 @@ def list_running_applications(limit: int = 80) -> list[dict[str, Any]]:
             continue
 
         display, is_game = _friendly_app_name(name)
-        eps = _collect_proc_endpoints(proc, include_web_ports=True)
+        eps = _collect_proc_endpoints(proc, include_web_ports=True, use_udp_sniffer=False)
         non_web_count = sum(1 for e in eps if e['remote_port'] not in _NON_MATCH_PORTS)
         rec = by_proc.get(low)
         if rec is None:

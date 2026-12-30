@@ -5,7 +5,10 @@ from typing import Any
 
 from . import geo
 from .adapters import (
+    CS2Adapter,
     CatalogGameAdapter,
+    DeadlockAdapter,
+    Dota2Adapter,
     GenericOnlineGameAdapter,
     LeagueOfLegendsAdapter,
     ONLINE_GAME_CATALOG,
@@ -159,10 +162,13 @@ class GameDetectionFramework:
 
 
 def build_default_framework() -> GameDetectionFramework:
-    """Create the default framework with VALORANT, LoL, 30+ catalog games, and generic fallback."""
+    """Create the default framework with VALORANT, LoL, Valve SDR (CS2/Dota 2/Deadlock), catalog, and generic fallback."""
     bespoke: list[GameAdapter] = [
         ValorantAdapter(),
         LeagueOfLegendsAdapter(),
+        CS2Adapter(),
+        Dota2Adapter(),
+        DeadlockAdapter(),
     ]
     catalog_adapters: list[GameAdapter] = [CatalogGameAdapter(spec) for spec in ONLINE_GAME_CATALOG]
     known_exes: set[str] = set()

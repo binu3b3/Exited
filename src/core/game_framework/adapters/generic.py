@@ -55,6 +55,10 @@ class GenericOnlineGameAdapter(GameAdapter):
                 continue
             ep = pick_best_game_socket(snapshot.sockets(proc.pid), prefer_udp=True)
             if ep is None:
+                flows = snapshot.udp_flows(proc.pid, min_packets=10, min_bytes=600, max_age_sec=4.5)
+                if flows:
+                    ep = flows[0]
+            if ep is None:
                 continue
             name = _friendly_game_name(proc.name, exe_path)
             return GameSession(

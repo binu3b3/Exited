@@ -29,7 +29,7 @@ IGNORED_SYSTEM_AND_APP_EXES = frozenset({
     'code.exe', 'cursor.exe', 'devenv.exe', 'pycharm64.exe', 'idea64.exe',
     'python.exe', 'pythonw.exe', 'node.exe', 'git.exe', 'ssh.exe', 'pwsh.exe',
     'powershell.exe', 'cmd.exe', 'windowsterminal.exe',
-    'openvpn.exe', 'routepilot.exe', 'routepilot-alpha.exe', 'nordvpn.exe',
+    'openvpn.exe', 'exited.exe', 'exited-alpha.exe', 'routepilot.exe', 'routepilot-alpha.exe', 'nordvpn.exe',
     'nordvpn-service.exe', 'wireguard.exe', 'tailscaled.exe', 'cloudflared.exe',
     'steam.exe', 'steamwebhelper.exe', 'steamservice.exe',
     'epicgameslauncher.exe', 'epicwebhelper.exe', 'battle.net.exe', 'agent.exe',
@@ -80,20 +80,22 @@ def is_public_ipv4(ip: str) -> bool:
 class ProcessSnapshot:
     """Single-pass process table shared by all GameAdapters in one detection tick."""
 
-    def __init__(self, procs: Iterable[ProcessInfo], *, psutil_mod=None):
+    def __init__(self, procs: Iterable[ProcessInfo], *, psutil_mod=None, udp_sniffer=None):
         self.all_procs: tuple[ProcessInfo, ...] = tuple(procs)
         self._psutil = psutil_mod or psutil
+        self._udp_sniffer = udp_sniffer
         self._by_name: dict[str, list[ProcessInfo]] = {}
         self._by_pid: dict[int, ProcessInfo] = {}
         for p in self.all_procs:
             self._by_name.setdefault(p.name_lower, []).append(p)
             self._by_pid[p.pid] = p
         self._socket_cache: dict[int, list[SocketEndpoint]] = {}
+        self._udp_port_cache: dict[int, set[int]] = {}
         self._cmdline_cache: dict[int, list[str]] = {}
         self._exe_cache: dict[int, str] = {}
 
     @classmethod
-    def capture(cls, *, psutil_mod=None) -> 'ProcessSnapshot':
+    def capture(cls, *, psutil_mod=None, udp_sniffer=None) -> 'ProcessSnapshot':
         ps = psutil_mod or psutil
         rows: list[ProcessInfo] = []
         for proc in ps.process_iter(['pid', 'name']):
@@ -104,7 +106,7 @@ class ProcessSnapshot:
                     rows.append(ProcessInfo(pid=int(pid), name=pname))
             except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
                 continue
-        return cls(rows, psutil_mod=ps)
+        return cls(rows, psutil_mod=ps, udp_sniffer=udp_sniffer)
 
     def find_by_names(self, names: Iterable[str]) -> list[ProcessInfo]:
         out: list[ProcessInfo] = []
@@ -135,43 +137,50 @@ class ProcessSnapshot:
                     self._exe_cache[pid] = ''
         return self._exe_cache[pid]
 
+    def _ensure_conn_caches(self, pid: int) -> None:
+        if pid in self._socket_cache:
+            return
+        endpoints: list[SocketEndpoint] = []
+        udp_ports: set[int] = set()
+        try:
+            conns = self._psutil.Process(pid).net_connections(kind='inet4')
+        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess, OSError):
+            conns = []
+        seen: set[tuple[str, str, int]] = set()
+        for c in conns:
+            if not c.raddr:
+                if c.type == socket.SOCK_DGRAM and c.laddr and getattr(c.laddr, 'port', 0):
+                    udp_ports.add(int(c.laddr.port))
+                continue
+            rip, rport = c.raddr.ip, int(c.raddr.port)
+            if not is_public_ipv4(rip):
+                continue
+            proto = 'UDP' if c.type == socket.SOCK_DGRAM else 'TCP'
+            if proto == 'TCP' and c.status not in (
+                psutil.CONN_ESTABLISHED,
+                psutil.CONN_SYN_SENT,
+            ):
+                continue
+            sig = (proto, rip, rport)
+            if sig in seen:
+                continue
+            seen.add(sig)
+            lip = c.laddr.ip if c.laddr else ''
+            endpoints.append(
+                SocketEndpoint(
+                    proto=proto,
+                    remote_ip=rip,
+                    remote_port=rport,
+                    local_ip=lip,
+                    routed_via_vpn=False,
+                )
+            )
+        self._socket_cache[pid] = endpoints
+        self._udp_port_cache[pid] = udp_ports
+
     def sockets(self, pid: int, vpn_local_ip: str | None = None) -> list[SocketEndpoint]:
         """Inspect connected IPv4 UDP/TCP sockets for `pid` (cached per snapshot)."""
-        if pid not in self._socket_cache:
-            endpoints: list[SocketEndpoint] = []
-            try:
-                conns = self._psutil.Process(pid).net_connections(kind='inet4')
-            except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess, OSError):
-                conns = []
-            seen: set[tuple[str, str, int]] = set()
-            for c in conns:
-                if not c.raddr:
-                    continue
-                rip, rport = c.raddr.ip, int(c.raddr.port)
-                if not is_public_ipv4(rip):
-                    continue
-                proto = 'UDP' if c.type == socket.SOCK_DGRAM else 'TCP'
-                if proto == 'TCP' and c.status not in (
-                    psutil.CONN_ESTABLISHED,
-                    psutil.CONN_SYN_SENT,
-                ):
-                    continue
-                sig = (proto, rip, rport)
-                if sig in seen:
-                    continue
-                seen.add(sig)
-                lip = c.laddr.ip if c.laddr else ''
-                endpoints.append(
-                    SocketEndpoint(
-                        proto=proto,
-                        remote_ip=rip,
-                        remote_port=rport,
-                        local_ip=lip,
-                        routed_via_vpn=False,
-                    )
-                )
-            self._socket_cache[pid] = endpoints
-
+        self._ensure_conn_caches(pid)
         raw = self._socket_cache[pid]
         if not vpn_local_ip:
             return list(raw)
@@ -185,6 +194,52 @@ class ProcessSnapshot:
             )
             for e in raw
         ]
+
+    def unconnected_udp_ports(self, pid: int) -> set[int]:
+        """Return local UDP ports bound by `pid` that have no connected remote peer (raddr == ())."""
+        self._ensure_conn_caches(pid)
+        return set(self._udp_port_cache.get(pid, ()))
+
+    def udp_flows(
+        self,
+        pid: int,
+        *,
+        vpn_local_ip: str | None = None,
+        min_packets: int = 8,
+        min_bytes: int = 400,
+        max_age_sec: float = 4.5,
+    ) -> list[SocketEndpoint]:
+        """Resolve active remote endpoints for unconnected UDP sockets owned by `pid`."""
+        ports = self.unconnected_udp_ports(pid)
+        if not ports:
+            return []
+        sniffer = self._udp_sniffer
+        if sniffer is None:
+            from .udp_sniffer import default_udp_sniffer
+            sniffer = default_udp_sniffer()
+        flows = sniffer.query_ports(
+            ports,
+            min_packets=min_packets,
+            min_bytes=min_bytes,
+            max_age_sec=max_age_sec,
+        )
+        out: list[SocketEndpoint] = []
+        seen: set[tuple[str, int]] = set()
+        for f in flows:
+            sig = (f.remote_ip, f.remote_port)
+            if sig in seen:
+                continue
+            seen.add(sig)
+            out.append(
+                SocketEndpoint(
+                    proto='UDP',
+                    remote_ip=f.remote_ip,
+                    remote_port=f.remote_port,
+                    local_ip=f.local_ip,
+                    routed_via_vpn=bool(vpn_local_ip and f.local_ip == vpn_local_ip),
+                )
+            )
+        return out
 
 
 def pick_best_game_socket(
